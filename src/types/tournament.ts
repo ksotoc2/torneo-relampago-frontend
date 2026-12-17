@@ -1,0 +1,134 @@
+export interface AuthState {
+  authenticated: boolean;
+  isAdmin: boolean;
+  email: string | null;
+  name: string | null;
+  picture: string | null;
+}
+
+export interface AdminRecord {
+  id: number;
+  email: string;
+  display_name: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface TournamentSummary {
+  id: number;
+  name: string;
+  sport: string;
+  team_count: number;
+  days_count: number;
+  win_points: number;
+  draw_points: number;
+  loss_points: number;
+  status: 'draft' | 'active' | 'finished';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TournamentDay {
+  id?: number;
+  day_number: number;
+  label: string;
+  event_date?: string | null;
+  start_time: string;
+  end_time: string;
+  match_count: number;
+}
+
+export interface DayConfigInput {
+  dayNumber: number;
+  label: string;
+  eventDate?: string | null;
+  startTime: string;
+  endTime: string;
+  matchCount: number;
+}
+
+export interface TeamSlot {
+  id: number;
+  tournament_id: number;
+  slot_number: number;
+  placeholder_name: string;
+  real_name: string | null;
+  delegation: string;
+  color: string;
+}
+
+export interface MatchRecord {
+  id: number;
+  tournament_id: number;
+  day_number: number;
+  order_in_day: number;
+  global_order: number;
+  scheduled_time: string;
+  home_slot: number;
+  away_slot: number;
+  home_score: number | null;
+  away_score: number | null;
+  status: 'scheduled' | 'played';
+  notes: string;
+}
+
+export interface GeneratedMatchPreview {
+  dayNumber: number;
+  orderInDay: number;
+  globalOrder: number;
+  scheduledTime: string;
+  homeSlot: number;
+  awaySlot: number;
+}
+
+export interface TeamRestStat {
+  slotNumber: number;
+  totalMatches: number;
+  firstOfDayCount: number;
+  firstOfDayDays: number[];
+  consecutiveViolations: number;
+  minSameDayRest: number | null;
+  matchesPerDay: Record<number, number>;
+}
+
+export interface FixtureAudit {
+  totalMatches: number;
+  firstOfDayViolations: number;
+  consecutiveViolations: number;
+  sameDayRepeatPairs: number;
+  twoOrMoreRestPairs: number;
+  oneMatchRestPairs: number;
+  twoOrMoreRestPct: number;
+  warnings: string[];
+  perTeam: TeamRestStat[];
+}
+
+export interface StandingRow {
+  slotNumber: number;
+  placeholderName: string;
+  realName: string | null;
+  displayName: string;
+  color: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDiff: number;
+  points: number;
+}
+
+export interface TournamentDetail {
+  tournament: TournamentSummary;
+  days: TournamentDay[];
+  teamSlots: TeamSlot[];
+  matches: MatchRecord[];
+  standings: StandingRow[];
+  audit: FixtureAudit;
+}
+
+export interface FixturePreviewResponse {
+  matches: GeneratedMatchPreview[];
+  audit: FixtureAudit;
+}

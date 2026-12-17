@@ -1,0 +1,140 @@
+import { getIdTokenOrNull } from './firebase';
+import type {
+  AdminRecord,
+  AuthState,
+  DayConfigInput,
+  FixturePreviewResponse,
+  TournamentDetail,
+  TournamentSummary,
+} from '../types/tournament';
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  attachAuth = false,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...((options.headers as Record<string, string>) || {}),
+  };
+
+  if (attachAuth) {
+    const token = await getIdTokenOrNull();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  const res = await fetch(`/api${path}`, {
+    ...options,
+    headers,
+    cache: 'no-store',
+  });
+
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+
+  if (!res.ok) {
+    const msg = Array.isArray(data?.message)
+      ? data.message.join('. ')
+      : data?.message || `Error ${res.status}`;
+    throw new Error(msg);
+  }
+
+  return data as T;
+}
+
+export const api = {
+  getMe: () => apiFetch<AuthState>('/auth/me', {}, true),
+
+  listTournaments: () => apiFetch<TournamentSummary[]>('/tournaments'),
+
+  getTournament: (id: number) =>
+    apiFetch<TournamentDetail>(`/tournaments/${id}`),
+
+  previewFixture: (payload: { teamCount: number; days: DayConfigInput[] }) =>
+    apiFetch<FixturePreviewResponse>(
+      '/tournaments/preview-fixture',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  createTournament: (payload: {
+    name: string;
+    sport: string;
+    teamCount: number;
+    winPoints: number;
+    drawPoints: number;
+    lossPoints: number;
+    days: DayConfigInput[];
+  }) =>
+    apiFetch<TournamentDetail>(
+      '/tournaments',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  regenerateFixture: (
+    id: number,
+    payload: { teamCount: number; days: DayConfigInput[] },
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${id}/regenerate-fixture`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  updateTeams: (
+    id: number,
+    teams: Array<{
+      slotNumber: number;
+      realName?: string | null;
+      delegation?: string;
+      color?: string;
+    }>,
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${id}/teams`,
+      { method: 'PATCH', body: JSON.stringify({ teams }) },
+      true,
+    ),
+
+  updateMatchScore: (
+    tournamentId: number,
+    matchId: number,
+    payload: {
+      homeScore: number | null;
+      awayScore: number | null;
+      notes?: string;
+    },
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/matches/${matchId}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  deleteTournament: (id: number) =>
+    apiFetch<{ deleted: boolean; id: number }>(
+      `/tournaments/${id}`,
+      { method: 'DELETE' },
+      true,
+    ),
+
+  listAdmins: () => apiFetch<AdminRecord[]>('/admins', {}, true),
+
+  addAdmin: (payload: { email: string; displayName?: string }) =>
+    apiFetch<AdminRecord>(
+      '/admins',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  removeAdmin: (id: number) =>
+    apiFetch<{ deleted: boolean; id: number }>(
+      `/admins/${id}`,
+      { method: 'DELETE' },
+      true,
+    ),
+};
