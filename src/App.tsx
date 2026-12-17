@@ -59,7 +59,7 @@ export default function App() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 3400);
   }, []);
 
   useEffect(() => {
@@ -171,25 +171,31 @@ export default function App() {
     showToast('Sesión cerrada.');
   };
 
-  const handleTournamentSaved = async (saved: TournamentDetail) => {
-    await loadTournaments(Number(saved.tournament.id));
-    setDetail(saved);
-    setActiveTab('fixture');
-    showToast(`Campeonato "${saved.tournament.name}" guardado.`);
+  const handleTournamentUpdated = async (
+    updated: TournamentDetail,
+    toastMsg?: string,
+  ) => {
+    const id = Number(updated.tournament.id);
+    const list = await api.listTournaments();
+    setTournaments(list);
+    setActiveId(id);
+    setDetail(updated);
+    if (toastMsg) showToast(toastMsg);
   };
 
   const handleSaveTeams = async (
     teams: Array<{
       slotNumber: number;
       realName: string | null;
-      delegation: string;
+      delegateOne: string;
+      delegateTwo: string;
       color: string;
     }>,
   ) => {
     if (!detail) return;
     const updated = await api.updateTeams(detail.tournament.id, teams);
     setDetail(updated);
-    showToast('Asignación de bolillos guardada.');
+    showToast('Equipos y delegados guardados.');
   };
 
   const handleSaveScore = async (
@@ -212,7 +218,7 @@ export default function App() {
     if (!detail) return;
     if (
       !window.confirm(
-        `¿Eliminar el campeonato "${detail.tournament.name}" y todos sus partidos?`,
+        `¿Eliminar el campeonato "${detail.tournament.name}" y todos sus fixtures y partidos?`,
       )
     ) {
       return;
@@ -222,8 +228,6 @@ export default function App() {
     await loadTournaments();
   };
 
-  // Public visitors ONLY see Partidos & Posiciones.
-  // Admin menus (Generar, Sorteo, Admins) are strictly hidden unless logged in as admin!
   const navItems: Array<{
     id: ActiveTab;
     label: string;
@@ -237,11 +241,13 @@ export default function App() {
     { id: 'admins', label: 'Admins', icon: Shield, adminOnly: true },
   ];
 
-  const visibleNav = navItems.filter((item) => !item.adminOnly || authState.isAdmin);
+  const visibleNav = navItems.filter(
+    (item) => !item.adminOnly || authState.isAdmin,
+  );
 
   return (
     <div className="min-h-screen bg-[#f4f5f2] flex flex-col">
-      {/* Sleek Stadium Dark Header — minimal & clean for spectators */}
+      {/* Dark Stadium Header */}
       <header className="bg-[#0b1117] text-white sticky top-0 z-30 no-print">
         <div className="max-w-3xl mx-auto px-4 pt-4 pb-3 space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -259,10 +265,9 @@ export default function App() {
               </div>
             </div>
 
-            {/* Admin-only quick controls (invisible to public visitors) */}
             {authState.isAdmin && (
               <div className="flex items-center gap-1.5 shrink-0">
-                {detail && (
+                {detail && detail.matches.length > 0 && (
                   <button
                     onClick={() => setBolilloMode((v) => !v)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
@@ -270,7 +275,6 @@ export default function App() {
                         ? 'bg-amber-400 text-[#0b1117]'
                         : 'bg-white/10 text-stone-200'
                     }`}
-                    title="Alternar vista de bolillos"
                   >
                     <Dices className="h-3.5 w-3.5" />
                     Bolillos
@@ -288,7 +292,7 @@ export default function App() {
                 <button
                   onClick={handleSignOut}
                   className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 active:bg-white/20"
-                  title="Cerrar sesión de administrador"
+                  title="Cerrar sesión"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -296,7 +300,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Tournament switcher only when there are multiple tournaments */}
           {tournaments.length > 1 && (
             <select
               value={activeId ?? ''}
@@ -305,13 +308,12 @@ export default function App() {
             >
               {tournaments.map((t) => (
                 <option key={t.id} value={t.id} className="text-slate-900">
-                  {t.name} ({t.team_count} equipos · {t.days_count} días)
+                  {t.name}
                 </option>
               ))}
             </select>
           )}
 
-          {/* Clean top navigation bar — 2 tabs for visitors, 5 for admins */}
           <nav
             className="grid gap-1 bg-white/8 p-1 rounded-xl"
             style={{
@@ -385,7 +387,7 @@ export default function App() {
             isAdmin={authState.isAdmin}
             activeTournament={detail}
             onRequestSignIn={handleSignIn}
-            onTournamentSaved={handleTournamentSaved}
+            onTournamentUpdated={handleTournamentUpdated}
           />
         ) : authState.isAdmin && activeTab === 'admins' ? (
           <AdminsView
@@ -412,8 +414,8 @@ export default function App() {
                 onClick={() => setActiveTab('builder')}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0b1117] text-white text-xs font-bold mt-2"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Crear primer fixture
+                <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+                Crear campeonato y fixtures
               </button>
             )}
           </div>
@@ -438,7 +440,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Discreet Footer with low-profile Admin access */}
+      {/* Discreet Footer with low-profile Admin login */}
       <footer className="max-w-3xl w-full mx-auto px-4 pt-6 pb-8 text-center no-print">
         <div className="border-t border-stone-200/70 pt-5 flex flex-col items-center gap-2">
           <p className="text-[11px] text-stone-400">

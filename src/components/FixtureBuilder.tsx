@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Dices,
+  FolderPlus,
   Loader2,
   Lock,
   Minus,
@@ -11,6 +15,7 @@ import {
   Save,
   Sparkles,
   Sunrise,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import {
@@ -19,6 +24,7 @@ import {
 } from '../lib/schedulePreview';
 import type {
   DayConfigInput,
+  FixtureOptionRecord,
   FixturePreviewResponse,
   TournamentDetail,
 } from '../types/tournament';
@@ -27,7 +33,7 @@ interface FixtureBuilderProps {
   isAdmin: boolean;
   activeTournament: TournamentDetail | null;
   onRequestSignIn: () => void;
-  onTournamentSaved: (detail: TournamentDetail) => void;
+  onTournamentUpdated: (detail: TournamentDetail, toastMsg?: string) => void;
 }
 
 const TEAM_PRESETS = [4, 5, 6, 7, 8, 10, 12];
@@ -50,28 +56,35 @@ export default function FixtureBuilder({
   isAdmin,
   activeTournament,
   onRequestSignIn,
-  onTournamentSaved,
+  onTournamentUpdated,
 }: FixtureBuilderProps) {
-  const [mode, setMode] = useState<'create' | 'regenerate'>('create');
-  const [name, setName] = useState('Campeonato Relámpago 2026');
-  const [sport, setSport] = useState('Fútbol');
+  // New tournament creation form
+  const [showNewTournamentForm, setShowNewTournamentForm] = useState(
+    !activeTournament,
+  );
+  const [newName, setNewName] = useState('Campeonato Relámpago 2026');
+  const [newSport, setNewSport] = useState('Fútbol');
+  const [winPoints, setWinPoints] = useState('3');
+  const [drawPoints, setDrawPoints] = useState('1');
+  const [lossPoints, setLossPoints] = useState('0');
+  const [creatingTournament, setCreatingTournament] = useState(false);
 
-  // Keep both numeric value and editable text draft so clearing the field never jumps to 24
+  // Fixture option generator form
+  const [editingOptionId, setEditingOptionId] = useState<number | null>(null);
+  const [optionLabel, setOptionLabel] = useState('');
   const [teamCount, setTeamCount] = useState(6);
   const [teamCountInput, setTeamCountInput] = useState('6');
   const [daysCount, setDaysCount] = useState(3);
   const [daysCountInput, setDaysCountInput] = useState('3');
-
-  const [winPoints, setWinPoints] = useState('3');
-  const [drawPoints, setDrawPoints] = useState('1');
-  const [lossPoints, setLossPoints] = useState('0');
   const [days, setDays] = useState<DayConfigInput[]>(() =>
     buildInitialDays(6, 3),
   );
 
   const [preview, setPreview] = useState<FixturePreviewResponse | null>(null);
+  const [expandedOptionId, setExpandedOptionId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [savingOption, setSavingOption] = useState(false);
+  const [actionOptionId, setActionOptionId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const totalExpectedMatches = (teamCount * (teamCount - 1)) / 2;
@@ -189,29 +202,33 @@ export default function FixtureBuilder({
     setPreview(null);
   };
 
-  const loadFromActive = () => {
-    if (!activeTournament) return;
-    setMode('regenerate');
-    const tc = Number(activeTournament.tournament.team_count);
-    const dc = activeTournament.days.length;
-    setTeamCount(tc);
-    setTeamCountInput(String(tc));
-    setDaysCount(dc);
-    setDaysCountInput(String(dc));
-    setDays(
-      activeTournament.days.map((d) => ({
-        dayNumber: Number(d.day_number),
-        label: d.label,
-        eventDate: d.event_date || '',
-        startTime: d.start_time,
-        endTime: d.end_time,
-        matchCount: Number(d.match_count),
-      })),
-    );
-    setPreview(null);
+  const handleCreateTournament = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setCreatingTournament(true);
+    try {
+      const created = await api.createTournament({
+        name: newName.trim() || 'Campeonato Relámpago',
+        sport: newSport.trim() || 'Fútbol',
+        winPoints: Math.max(0, Number(winPoints) || 0),
+        drawPoints: Math.max(0, Number(drawPoints) || 0),
+        lossPoints: Math.max(0, Number(lossPoints) || 0),
+      });
+      setShowNewTournamentForm(false);
+      onTournamentUpdated(
+        created,
+        `Campeonato "${created.tournament.name}" creado. Ahora genera tus opciones de fixture.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo crear el campeonato',
+      );
+    } finally {
+      setCreatingTournament(false);
+    }
   };
 
-  const handlePreview = async () => {
+  const handlePreviewMix = async () => {
     setError(null);
     if (!isSumValid) {
       setError(
@@ -232,7 +249,8 @@ export default function FixtureBuilder({
     }
   };
 
-  const handleSave = async () => {
+  const handleSaveOption = async () => {
+    if (!activeTournament) return;
     setError(null);
     if (!isSumValid) {
       setError(
@@ -240,258 +258,226 @@ export default function FixtureBuilder({
       );
       return;
     }
-    setSaving(true);
+
+    setSavingOption(true);
     try {
-      let saved: TournamentDetail;
-      if (mode === 'regenerate' && activeTournament) {
-        saved = await api.regenerateFixture(activeTournament.tournament.id, {
-          teamCount,
-          days,
-        });
-      } else {
-        saved = await api.createTournament({
-          name: name.trim() || 'Campeonato Relámpago',
-          sport: sport.trim() || 'Fútbol',
-          teamCount,
-          winPoints: Math.max(0, Number(winPoints) || 0),
-          drawPoints: Math.max(0, Number(drawPoints) || 0),
-          lossPoints: Math.max(0, Number(lossPoints) || 0),
-          days,
-        });
-      }
-      onTournamentSaved(saved);
+      const payload = {
+        label: optionLabel.trim() || `Fixture ${teamCount} equipos`,
+        teamCount,
+        days,
+        matches: preview?.matches,
+        audit: preview?.audit,
+      };
+
+      const updated = editingOptionId
+        ? await api.updateFixtureOption(
+            activeTournament.tournament.id,
+            editingOptionId,
+            payload,
+          )
+        : await api.saveFixtureOption(activeTournament.tournament.id, payload);
+
+      setEditingOptionId(null);
+      setOptionLabel('');
+      setPreview(null);
+      onTournamentUpdated(
+        updated,
+        editingOptionId
+          ? 'Opción de fixture actualizada.'
+          : `Opción de fixture para ${teamCount} equipos guardada.`,
+      );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No se pudo guardar el campeonato',
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la opción de fixture',
       );
     } finally {
-      setSaving(false);
+      setSavingOption(false);
+    }
+  };
+
+  const loadOptionForEditing = (opt: FixtureOptionRecord) => {
+    if (opt.is_locked) return;
+    setEditingOptionId(Number(opt.id));
+    setOptionLabel(opt.label);
+    setTeamCount(Number(opt.team_count));
+    setTeamCountInput(String(opt.team_count));
+    setDaysCount(opt.days_config.length);
+    setDaysCountInput(String(opt.days_config.length));
+    setDays(opt.days_config);
+    setPreview({
+      matches: opt.matches_data,
+      audit: opt.audit_data,
+    });
+    window.scrollTo({ top: document.body.scrollHeight / 2, behavior: 'smooth' });
+  };
+
+  const handleLockOption = async (opt: FixtureOptionRecord) => {
+    if (!activeTournament) return;
+    if (
+      !window.confirm(
+        `¿Fijar "${opt.label}"? Una vez fijado, esta mezcla de partidos quedará bloqueada y ya no se podrá modificar ni eliminar.`,
+      )
+    ) {
+      return;
+    }
+    setActionOptionId(Number(opt.id));
+    setError(null);
+    try {
+      const updated = await api.lockFixtureOption(
+        activeTournament.tournament.id,
+        Number(opt.id),
+      );
+      if (editingOptionId === Number(opt.id)) {
+        setEditingOptionId(null);
+        setPreview(null);
+      }
+      onTournamentUpdated(
+        updated,
+        `"${opt.label}" fijado. Ya no se puede modificar y está listo para compartir o elegir.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al fijar fixture');
+    } finally {
+      setActionOptionId(null);
+    }
+  };
+
+  const handleSelectOption = async (opt: FixtureOptionRecord) => {
+    if (!activeTournament) return;
+    if (
+      !window.confirm(
+        `¿Activar "${opt.label}" (${opt.team_count} equipos) como el fixture oficial del campeonato?`,
+      )
+    ) {
+      return;
+    }
+    setActionOptionId(Number(opt.id));
+    setError(null);
+    try {
+      const updated = await api.selectFixtureOption(
+        activeTournament.tournament.id,
+        Number(opt.id),
+      );
+      onTournamentUpdated(
+        updated,
+        `"${opt.label}" activado como fixture oficial del campeonato.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al seleccionar fixture',
+      );
+    } finally {
+      setActionOptionId(null);
+    }
+  };
+
+  const handleDeleteOption = async (opt: FixtureOptionRecord) => {
+    if (!activeTournament || opt.is_locked) return;
+    setActionOptionId(Number(opt.id));
+    setError(null);
+    try {
+      const updated = await api.deleteFixtureOption(
+        activeTournament.tournament.id,
+        Number(opt.id),
+      );
+      if (editingOptionId === Number(opt.id)) {
+        setEditingOptionId(null);
+        setPreview(null);
+      }
+      onTournamentUpdated(updated, `Borrador "${opt.label}" eliminado.`);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al eliminar borrador',
+      );
+    } finally {
+      setActionOptionId(null);
     }
   };
 
   if (!isAdmin) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 text-center max-w-xl mx-auto shadow-sm space-y-4">
-        <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-          <Lock className="h-6 w-6" />
-        </div>
-        <h2 className="text-lg font-bold text-slate-900">
-          Configuración exclusiva para administradores
-        </h2>
-        <p className="text-sm text-slate-600">
-          Solo los administradores autorizados pueden crear campeonatos, definir
-          jornadas y generar el fixture por bolillos.
+      <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-4">
+        <Lock className="h-7 w-7 text-stone-400 mx-auto" />
+        <p className="text-sm text-stone-600">
+          Esta sección es exclusiva para administradores.
         </p>
         <button
           onClick={onRequestSignIn}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-sm font-semibold shadow-sm"
+          className="px-5 py-2.5 rounded-xl bg-[#0b1117] text-white text-xs font-bold"
         >
-          Iniciar sesión con Google
+          Iniciar sesión
         </button>
       </div>
     );
   }
 
+  const savedOptions = activeTournament?.fixtureOptions ?? [];
+
   return (
     <div className="space-y-5">
-      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              Generador de Fixture por Bolillos
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Crea el rol con &quot;Equipo 1&quot;, &quot;Equipo 2&quot;, etc.
-              listo para el sorteo.
-            </p>
+      {/* Section 1: Create new tournament or toggle */}
+      {(!activeTournament || showNewTournamentForm) ? (
+        <form
+          onSubmit={handleCreateTournament}
+          className="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                <FolderPlus className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-bold text-[#0b1117]">
+                  Crear Campeonato
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Luego podrás crear y guardar varios fixtures (ej. 6, 7 u 8
+                  equipos) dentro del mismo campeonato.
+                </p>
+              </div>
+            </div>
+            {activeTournament && (
+              <button
+                type="button"
+                onClick={() => setShowNewTournamentForm(false)}
+                className="text-xs font-semibold text-stone-500"
+              >
+                Cancelar
+              </button>
+            )}
           </div>
 
-          {activeTournament && (
-            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setMode('create')}
-                className={`px-3 py-2 rounded-lg transition-colors ${
-                  mode === 'create'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
-                }`}
-              >
-                Nuevo torneo
-              </button>
-              <button
-                type="button"
-                onClick={loadFromActive}
-                className={`px-3 py-2 rounded-lg transition-colors ${
-                  mode === 'regenerate'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
-                }`}
-              >
-                Regenerar actual
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Name & Sport */}
-        {mode === 'create' && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
                 Nombre del campeonato
               </label>
               <input
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
                 Disciplina
               </label>
               <input
                 type="text"
-                value={sport}
-                onChange={(e) => setSport(e.target.value)}
-                placeholder="Fútbol, Futsal, Básquet..."
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                value={newSport}
+                onChange={(e) => setNewSport(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
-        )}
 
-        {/* Touch-friendly Team Count & Days Count Steppers */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Teams stepper */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                Cantidad de equipos (bolillos)
-              </label>
-              <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                {totalExpectedMatches} partidos
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => applyTeamAndDays(teamCount - 1, daysCount)}
-                disabled={teamCount <= 2}
-                aria-label="Disminuir equipos"
-                className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-slate-800 active:bg-slate-100 disabled:opacity-40 shrink-0"
-              >
-                <Minus className="h-5 w-5" />
-              </button>
-
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={teamCountInput}
-                onChange={(e) => handleTeamTextChange(e.target.value)}
-                onBlur={handleTeamBlur}
-                className="flex-1 h-12 text-center text-xl font-extrabold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-
-              <button
-                type="button"
-                onClick={() => applyTeamAndDays(teamCount + 1, daysCount)}
-                disabled={teamCount >= 24}
-                aria-label="Aumentar equipos"
-                className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-slate-800 active:bg-slate-100 disabled:opacity-40 shrink-0"
-              >
-                <Plus className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {TEAM_PRESETS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => applyTeamAndDays(n, daysCount)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    teamCount === n
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-white border border-slate-200 text-slate-700 active:bg-slate-100'
-                  }`}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Days stepper */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                Días de campeonato
-              </label>
-              <span className="text-xs text-slate-500">1 a 14 días</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => applyTeamAndDays(teamCount, daysCount - 1)}
-                disabled={daysCount <= 1}
-                aria-label="Disminuir días"
-                className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-slate-800 active:bg-slate-100 disabled:opacity-40 shrink-0"
-              >
-                <Minus className="h-5 w-5" />
-              </button>
-
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={daysCountInput}
-                onChange={(e) => handleDaysTextChange(e.target.value)}
-                onBlur={handleDaysBlur}
-                className="flex-1 h-12 text-center text-xl font-extrabold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-
-              <button
-                type="button"
-                onClick={() => applyTeamAndDays(teamCount, daysCount + 1)}
-                disabled={daysCount >= 14}
-                aria-label="Aumentar días"
-                className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-slate-800 active:bg-slate-100 disabled:opacity-40 shrink-0"
-              >
-                <Plus className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {DAY_PRESETS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => applyTeamAndDays(teamCount, d)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    daysCount === d
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-white border border-slate-200 text-slate-700 active:bg-slate-100'
-                  }`}
-                >
-                  {d} {d === 1 ? 'día' : 'días'}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Points config (compact 3-col row) */}
-        {mode === 'create' && (
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
                 Pts Ganar
               </label>
               <input
@@ -501,11 +487,11 @@ export default function FixtureBuilder({
                 onChange={(e) =>
                   setWinPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
                 }
-                className="w-full px-3 py-2 text-base sm:text-sm text-center font-semibold border border-slate-300 rounded-xl"
+                className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
                 Pts Empate
               </label>
               <input
@@ -515,11 +501,11 @@ export default function FixtureBuilder({
                 onChange={(e) =>
                   setDrawPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
                 }
-                className="w-full px-3 py-2 text-base sm:text-sm text-center font-semibold border border-slate-300 rounded-xl"
+                className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
                 Pts Perder
               </label>
               <input
@@ -529,22 +515,396 @@ export default function FixtureBuilder({
                 onChange={(e) =>
                   setLossPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
                 }
-                className="w-full px-3 py-2 text-base sm:text-sm text-center font-semibold border border-slate-300 rounded-xl"
+                className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
               />
             </div>
           </div>
-        )}
 
-        {/* Days distribution & punctual schedule */}
-        <div className="space-y-3 pt-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <button
+            type="submit"
+            disabled={creatingTournament}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0b1117] text-white text-sm font-bold disabled:opacity-60"
+          >
+            {creatingTournament ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FolderPlus className="h-4 w-4 text-emerald-400" />
+            )}
+            Crear campeonato
+          </button>
+        </form>
+      ) : (
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className="text-xs font-semibold text-stone-500">
+            Campeonato activo:{' '}
+            <strong className="text-[#0b1117]">
+              {activeTournament.tournament.name}
+            </strong>
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowNewTournamentForm(true)}
+            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Nuevo torneo
+          </button>
+        </div>
+      )}
+
+      {/* Section 2: Saved Fixture Options (Draft / Locked / Active) */}
+      {activeTournament && (
+        <section className="space-y-3">
+          <div className="px-1">
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-stone-800">
+              Fixtures guardados ({savedOptions.length})
+            </h2>
+            <p className="text-xs text-stone-500">
+              Guarda distintas cantidades de equipos, fíjalas para bloquearlas y
+              selecciona la que se usará oficialmente.
+            </p>
+          </div>
+
+          {savedOptions.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-6 text-center text-xs text-stone-500">
+              Todavía no guardaste opciones de fixture. Usa el generador de
+              abajo para mezclar y guardar tu primera opción (ej. 6, 7 u 8
+              equipos).
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {savedOptions.map((opt) => {
+                const isExpanded = expandedOptionId === Number(opt.id);
+                const isBusyThis = actionOptionId === Number(opt.id);
+                return (
+                  <div
+                    key={opt.id}
+                    className={`bg-white rounded-2xl border p-4 space-y-3 transition-all ${
+                      opt.is_selected
+                        ? 'border-emerald-500 ring-1 ring-emerald-500/30'
+                        : opt.is_locked
+                          ? 'border-stone-300'
+                          : 'border-stone-200/80'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-display text-sm font-bold text-[#0b1117]">
+                            {opt.label}
+                          </h3>
+                          {opt.is_selected ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-[#0b1117]">
+                              <Check className="h-3 w-3" />
+                              Oficial en uso
+                            </span>
+                          ) : opt.is_locked ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0b1117] text-white">
+                              <Lock className="h-3 w-3 text-emerald-400" />
+                              Fijado (Inmutable)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                              Borrador editable
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-stone-500 mt-1">
+                          {opt.team_count} equipos · {opt.days_count} días ·{' '}
+                          {opt.matches_data.length} partidos
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedOptionId(
+                            isExpanded ? null : Number(opt.id),
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 text-xs font-semibold text-stone-700"
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                        {isExpanded ? 'Ocultar' : 'Ver rol'}
+                      </button>
+                    </div>
+
+                    {/* Audit chips */}
+                    <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        Aperturas rep.: {opt.audit_data?.firstOfDayViolations ?? 0}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        Seguidos: {opt.audit_data?.consecutiveViolations ?? 0}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
+                        Descanso ≥ 2: {opt.audit_data?.twoOrMoreRestPct ?? 100}%
+                      </span>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {!opt.is_locked && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => loadOptionForEditing(opt)}
+                            disabled={isBusyThis}
+                            className="px-3 py-2 rounded-xl bg-stone-100 active:bg-stone-200 text-xs font-bold text-stone-800"
+                          >
+                            Volver a mezclar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleLockOption(opt)}
+                            disabled={isBusyThis}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b1117] active:bg-stone-800 text-xs font-bold text-white"
+                          >
+                            <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                            Fijar fixture
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOption(opt)}
+                            disabled={isBusyThis}
+                            className="p-2 rounded-xl text-stone-400 active:text-red-600 active:bg-red-50 ml-auto"
+                            title="Eliminar borrador"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+
+                      {opt.is_locked && !opt.is_selected && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectOption(opt)}
+                          disabled={isBusyThis}
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold shadow-xs"
+                        >
+                          {isBusyThis ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                          Usar este fixture como oficial
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Expanded matches preview */}
+                    {isExpanded && (
+                      <div className="pt-3 border-t border-stone-100 grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {opt.days_config.map((day) => {
+                          const dayMatches = opt.matches_data.filter(
+                            (m) => m.dayNumber === day.dayNumber,
+                          );
+                          return (
+                            <div
+                              key={day.dayNumber}
+                              className="rounded-xl border border-stone-200 overflow-hidden"
+                            >
+                              <div className="px-3 py-2 bg-[#0b1117] text-white text-[11px] font-bold flex justify-between">
+                                <span>{day.label}</span>
+                                <span className="text-emerald-400">
+                                  {day.startTime}–{day.endTime}
+                                </span>
+                              </div>
+                              <div className="divide-y divide-stone-100 text-xs">
+                                {dayMatches.map((m) => (
+                                  <div
+                                    key={m.globalOrder}
+                                    className="px-3 py-2 flex items-center justify-between gap-2"
+                                  >
+                                    <span className="font-mono font-bold text-stone-600">
+                                      {m.scheduledTime}
+                                    </span>
+                                    <span className="font-semibold text-[#0b1117]">
+                                      Equipo {m.homeSlot} vs Equipo {m.awaySlot}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Section 3: Generator / Mixer for a new (or draft) fixture option */}
+      {activeTournament && (
+        <section className="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs space-y-5">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                Partidos por día y horarios puntuales
-              </h3>
-              <p className="text-xs text-slate-500">
-                Total requerido:{' '}
-                <strong className="text-slate-900">
+              <h2 className="font-display text-base font-bold text-[#0b1117]">
+                {editingOptionId
+                  ? 'Editando borrador de fixture'
+                  : 'Crear nueva opción de fixture (Bolillos)'}
+              </h2>
+              <p className="text-xs text-stone-500">
+                Mezcla cuantas veces quieras y guarda la mezcla exacta cuando
+                quede lista.
+              </p>
+            </div>
+            {editingOptionId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingOptionId(null);
+                  setOptionLabel('');
+                  setPreview(null);
+                }}
+                className="text-xs font-semibold text-stone-500"
+              >
+                Cancelar edición
+              </button>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              Etiqueta de esta opción (opcional)
+            </label>
+            <input
+              type="text"
+              maxLength={100}
+              value={optionLabel}
+              onChange={(e) => setOptionLabel(e.target.value)}
+              placeholder={`Fixture ${teamCount} equipos (${daysCount} días)`}
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          {/* Touch-friendly Team Count & Days Count Steppers */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wide text-stone-600">
+                  Cantidad de equipos
+                </label>
+                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  {totalExpectedMatches} partidos
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyTeamAndDays(teamCount - 1, daysCount)}
+                  disabled={teamCount <= 2}
+                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                >
+                  <Minus className="h-5 w-5" />
+                </button>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={teamCountInput}
+                  onChange={(e) => handleTeamTextChange(e.target.value)}
+                  onBlur={handleTeamBlur}
+                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyTeamAndDays(teamCount + 1, daysCount)}
+                  disabled={teamCount >= 24}
+                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {TEAM_PRESETS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => applyTeamAndDays(n, daysCount)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                      teamCount === n
+                        ? 'bg-[#0b1117] text-emerald-400'
+                        : 'bg-white border border-stone-200 text-stone-700'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wide text-stone-600">
+                  Días de campeonato
+                </label>
+                <span className="text-xs text-stone-500">1 a 14 días</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => applyTeamAndDays(teamCount, daysCount - 1)}
+                  disabled={daysCount <= 1}
+                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                >
+                  <Minus className="h-5 w-5" />
+                </button>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={daysCountInput}
+                  onChange={(e) => handleDaysTextChange(e.target.value)}
+                  onBlur={handleDaysBlur}
+                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyTeamAndDays(teamCount, daysCount + 1)}
+                  disabled={daysCount >= 14}
+                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {DAY_PRESETS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => applyTeamAndDays(teamCount, d)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                      daysCount === d
+                        ? 'bg-[#0b1117] text-emerald-400'
+                        : 'bg-white border border-stone-200 text-stone-700'
+                    }`}
+                  >
+                    {d} {d === 1 ? 'día' : 'días'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Days config */}
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="text-xs text-stone-500">
+                Partidos requeridos:{' '}
+                <strong className="text-[#0b1117]">
                   {totalExpectedMatches}
                 </strong>{' '}
                 · Configurados:{' '}
@@ -553,274 +913,259 @@ export default function FixtureBuilder({
                 >
                   {currentSum}
                 </strong>
-                {!isSumValid && (
-                  <span className="text-red-600">
-                    {' '}
-                    ({currentSum < totalExpectedMatches
-                      ? `faltan ${totalExpectedMatches - currentSum}`
-                      : `sobran ${currentSum - totalExpectedMatches}`}
-                    )
-                  </span>
-                )}
               </p>
+              <button
+                type="button"
+                onClick={handleAutoDistribute}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 text-stone-700"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Distribuir automáticamente
+              </button>
             </div>
+
+            <div className="space-y-3">
+              {days.map((day, idx) => {
+                const liveTimes = previewPunctualTimes(
+                  day.startTime,
+                  day.endTime,
+                  day.matchCount,
+                );
+                return (
+                  <div
+                    key={day.dayNumber}
+                    className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                          Jornada
+                        </label>
+                        <input
+                          type="text"
+                          value={day.label}
+                          onChange={(e) =>
+                            updateDayField(idx, 'label', e.target.value)
+                          }
+                          className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                          Fecha (opcional)
+                        </label>
+                        <input
+                          type="date"
+                          value={day.eventDate || ''}
+                          onChange={(e) =>
+                            updateDayField(idx, 'eventDate', e.target.value)
+                          }
+                          className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                          Partidos
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDayField(
+                                idx,
+                                'matchCount',
+                                Math.max(0, day.matchCount - 1),
+                              )
+                            }
+                            disabled={day.matchCount <= 0}
+                            className="h-10 w-10 rounded-xl bg-white border border-stone-300 flex items-center justify-center disabled:opacity-40"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <div className="flex-1 h-10 rounded-xl bg-white border border-stone-300 flex items-center justify-center font-display font-bold text-base">
+                            {day.matchCount}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDayField(
+                                idx,
+                                'matchCount',
+                                Math.min(
+                                  totalExpectedMatches,
+                                  day.matchCount + 1,
+                                ),
+                              )
+                            }
+                            disabled={day.matchCount >= totalExpectedMatches}
+                            className="h-10 w-10 rounded-xl bg-white border border-stone-300 flex items-center justify-center disabled:opacity-40"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:col-span-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            Inicio
+                          </label>
+                          <input
+                            type="time"
+                            value={day.startTime}
+                            onChange={(e) =>
+                              updateDayField(idx, 'startTime', e.target.value)
+                            }
+                            className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            Fin último
+                          </label>
+                          <input
+                            type="time"
+                            value={day.endTime}
+                            onChange={(e) =>
+                              updateDayField(idx, 'endTime', e.target.value)
+                            }
+                            className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                      <Clock className="h-3.5 w-3.5 text-stone-400" />
+                      {liveTimes.length === 0 ? (
+                        <span className="text-amber-600">
+                          Sin partidos o rango inválido
+                        </span>
+                      ) : (
+                        liveTimes.map((t, i) => (
+                          <span
+                            key={i}
+                            className="px-2 py-0.5 rounded-md bg-white border border-stone-200 font-mono font-bold text-stone-800"
+                          >
+                            {t}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-center gap-2 text-xs"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:flex sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
-              onClick={handleAutoDistribute}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 active:bg-slate-200 text-slate-700"
+              onClick={handlePreviewMix}
+              disabled={busy || !isSumValid}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0b1117] active:bg-stone-800 text-white text-sm font-bold disabled:opacity-50"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              Distribuir automáticamente
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Dices className="h-4 w-4 text-emerald-400" />
+              )}
+              {preview ? 'Mezclar otro orden' : 'Mezclar bolillos'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveOption}
+              disabled={savingOption || !isSumValid || !preview}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-sm font-bold shadow-xs disabled:opacity-50"
+            >
+              {savingOption ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {editingOptionId
+                ? 'Actualizar borrador'
+                : 'Guardar esta mezcla'}
             </button>
           </div>
 
-          <div className="space-y-3">
-            {days.map((day, idx) => {
-              const liveTimes = previewPunctualTimes(
-                day.startTime,
-                day.endTime,
-                day.matchCount,
-              );
-              return (
-                <div
-                  key={day.dayNumber}
-                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Jornada
-                      </label>
-                      <input
-                        type="text"
-                        value={day.label}
-                        onChange={(e) =>
-                          updateDayField(idx, 'label', e.target.value)
-                        }
-                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-slate-300 rounded-xl"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Fecha (opcional)
-                      </label>
-                      <input
-                        type="date"
-                        value={day.eventDate || ''}
-                        onChange={(e) =>
-                          updateDayField(idx, 'eventDate', e.target.value)
-                        }
-                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-slate-300 rounded-xl"
-                      />
-                    </div>
-
-                    {/* Touch stepper for matches in this day */}
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        Partidos del día
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateDayField(
-                              idx,
-                              'matchCount',
-                              Math.max(0, day.matchCount - 1),
-                            )
-                          }
-                          disabled={day.matchCount <= 0}
-                          className="h-10 w-10 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-slate-700 active:bg-slate-100 disabled:opacity-40 shrink-0"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <div className="flex-1 h-10 rounded-xl bg-white border border-slate-300 flex items-center justify-center font-extrabold text-base text-slate-900 tabular-nums">
-                          {day.matchCount}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateDayField(
-                              idx,
-                              'matchCount',
-                              Math.min(totalExpectedMatches, day.matchCount + 1),
-                            )
-                          }
-                          disabled={day.matchCount >= totalExpectedMatches}
-                          className="h-10 w-10 rounded-xl bg-white border border-slate-300 flex items-center justify-center text-slate-700 active:bg-slate-100 disabled:opacity-40 shrink-0"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:col-span-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          Hora de inicio
-                        </label>
-                        <input
-                          type="time"
-                          value={day.startTime}
-                          onChange={(e) =>
-                            updateDayField(idx, 'startTime', e.target.value)
-                          }
-                          className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-slate-300 rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          Fin último partido
-                        </label>
-                        <input
-                          type="time"
-                          value={day.endTime}
-                          onChange={(e) =>
-                            updateDayField(idx, 'endTime', e.target.value)
-                          }
-                          className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-slate-300 rounded-xl"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Live punctual times preview */}
-                  <div className="flex items-center gap-1.5 flex-wrap text-xs pt-1">
-                    <span className="inline-flex items-center gap-1 text-slate-500 font-medium mr-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      Horarios:
-                    </span>
-                    {liveTimes.length === 0 ? (
-                      <span className="text-amber-600">
-                        Sin partidos o rango horario inválido
-                      </span>
-                    ) : (
-                      liveTimes.map((t, i) => (
-                        <span
-                          key={i}
-                          className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-mono font-bold text-slate-800"
-                        >
-                          {t}
-                        </span>
-                      ))
-                    )}
-                  </div>
+          {/* Live preview of the exact mix to be saved */}
+          {preview && (
+            <div className="pt-4 border-t border-stone-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-bold text-[#0b1117]">
+                  Mezcla actual ({teamCount} equipos)
+                </h3>
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                    Aperturas rep.: {preview.audit.firstOfDayViolations}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                    Seguidos: {preview.audit.consecutiveViolations}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700">
+                    Descanso ≥ 2: {preview.audit.twoOrMoreRestPct}%
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-center gap-2 text-sm"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:flex sm:items-center sm:justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={handlePreview}
-            disabled={busy || !isSumValid}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 active:bg-slate-800 text-white text-sm font-semibold disabled:opacity-50"
-          >
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Dices className="h-4 w-4" />
-            )}
-            {preview ? 'Sortear otro orden' : 'Previsualizar bolillos'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || !isSumValid}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-sm font-semibold shadow-sm disabled:opacity-50"
-          >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
-            {mode === 'regenerate'
-              ? 'Guardar nuevo fixture'
-              : 'Crear y guardar campeonato'}
-          </button>
-        </div>
-      </section>
-
-      {/* Preview output */}
-      {preview && (
-        <section className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-6 shadow-sm space-y-4">
-          <div className="space-y-2">
-            <h3 className="text-base font-bold text-slate-900">
-              Vista previa en Modo Bolillos
-            </h3>
-            <div className="flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Aperturas repetidas: {preview.audit.firstOfDayViolations}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Seguidos: {preview.audit.consecutiveViolations}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">
-                Descanso ≥ 2: {preview.audit.twoOrMoreRestPct}%
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {days.map((day) => {
-              const dayMatches = preview.matches.filter(
-                (m) => m.dayNumber === day.dayNumber,
-              );
-              return (
-                <div
-                  key={day.dayNumber}
-                  className="rounded-xl border border-slate-200 overflow-hidden"
-                >
-                  <div className="px-4 py-2.5 bg-slate-900 text-white text-xs font-bold flex items-center justify-between">
-                    <span>{day.label}</span>
-                    <span className="text-emerald-300">
-                      {day.startTime} – {day.endTime}
-                    </span>
-                  </div>
-                  <div className="divide-y divide-slate-100 text-xs">
-                    {dayMatches.map((m) => (
-                      <div
-                        key={m.globalOrder}
-                        className="px-3.5 py-3 flex items-center justify-between gap-2"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded-md">
-                            {m.scheduledTime}
-                          </span>
-                          {m.orderInDay === 1 && (
-                            <span title="Primer partido del día">
-                              <Sunrise className="h-4 w-4 text-amber-500" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {days.map((day) => {
+                  const dayMatches = preview.matches.filter(
+                    (m) => m.dayNumber === day.dayNumber,
+                  );
+                  return (
+                    <div
+                      key={day.dayNumber}
+                      className="rounded-xl border border-stone-200 overflow-hidden"
+                    >
+                      <div className="px-3.5 py-2 bg-[#0b1117] text-white text-xs font-bold flex justify-between">
+                        <span>{day.label}</span>
+                        <span className="text-emerald-400">
+                          {day.startTime}–{day.endTime}
+                        </span>
+                      </div>
+                      <div className="divide-y divide-stone-100 text-xs">
+                        {dayMatches.map((m) => (
+                          <div
+                            key={m.globalOrder}
+                            className="px-3 py-2.5 flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-bold text-stone-700">
+                                {m.scheduledTime}
+                              </span>
+                              {m.orderInDay === 1 && (
+                                <span title="Primer partido del día">
+                                  <Sunrise className="h-3.5 w-3.5 text-amber-500" />
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-semibold text-[#0b1117]">
+                              Equipo {m.homeSlot} vs Equipo {m.awaySlot}
                             </span>
-                          )}
-                        </div>
-                        <span className="font-semibold text-slate-900 text-sm">
-                          Equipo {m.homeSlot}{' '}
-                          <span className="text-slate-400 font-normal">vs</span>{' '}
-                          Equipo {m.awaySlot}
-                        </span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>

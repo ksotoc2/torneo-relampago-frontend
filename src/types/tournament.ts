@@ -23,6 +23,7 @@ export interface TournamentSummary {
   win_points: number;
   draw_points: number;
   loss_points: number;
+  active_fixture_id: number | null;
   status: 'draft' | 'active' | 'finished';
   created_at: string;
   updated_at: string;
@@ -53,6 +54,8 @@ export interface TeamSlot {
   slot_number: number;
   placeholder_name: string;
   real_name: string | null;
+  delegate_one: string;
+  delegate_two: string;
   delegation: string;
   color: string;
 }
@@ -103,10 +106,27 @@ export interface FixtureAudit {
   perTeam: TeamRestStat[];
 }
 
+export interface FixtureOptionRecord {
+  id: number;
+  tournament_id: number;
+  label: string;
+  team_count: number;
+  days_count: number;
+  days_config: DayConfigInput[];
+  matches_data: GeneratedMatchPreview[];
+  audit_data: FixtureAudit;
+  is_locked: boolean;
+  is_selected: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface StandingRow {
   slotNumber: number;
   placeholderName: string;
   realName: string | null;
+  delegateOne: string;
+  delegateTwo: string;
   displayName: string;
   color: string;
   played: number;
@@ -126,6 +146,7 @@ export interface TournamentDetail {
   matches: MatchRecord[];
   standings: StandingRow[];
   audit: FixtureAudit;
+  fixtureOptions: FixtureOptionRecord[];
 }
 
 export interface FixturePreviewResponse {

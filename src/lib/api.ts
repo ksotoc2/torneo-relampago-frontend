@@ -3,7 +3,9 @@ import type {
   AdminRecord,
   AuthState,
   DayConfigInput,
+  FixtureAudit,
   FixturePreviewResponse,
+  GeneratedMatchPreview,
   TournamentDetail,
   TournamentSummary,
 } from '../types/tournament';
@@ -53,21 +55,12 @@ export const api = {
   getTournament: (id: number) =>
     apiFetch<TournamentDetail>(`/tournaments/${id}`),
 
-  previewFixture: (payload: { teamCount: number; days: DayConfigInput[] }) =>
-    apiFetch<FixturePreviewResponse>(
-      '/tournaments/preview-fixture',
-      { method: 'POST', body: JSON.stringify(payload) },
-      true,
-    ),
-
   createTournament: (payload: {
     name: string;
     sport: string;
-    teamCount: number;
     winPoints: number;
     drawPoints: number;
     lossPoints: number;
-    days: DayConfigInput[];
   }) =>
     apiFetch<TournamentDetail>(
       '/tournaments',
@@ -75,13 +68,64 @@ export const api = {
       true,
     ),
 
-  regenerateFixture: (
-    id: number,
-    payload: { teamCount: number; days: DayConfigInput[] },
+  previewFixture: (payload: { teamCount: number; days: DayConfigInput[] }) =>
+    apiFetch<FixturePreviewResponse>(
+      '/tournaments/preview-fixture',
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  saveFixtureOption: (
+    tournamentId: number,
+    payload: {
+      label?: string;
+      teamCount: number;
+      days: DayConfigInput[];
+      matches?: GeneratedMatchPreview[];
+      audit?: FixtureAudit;
+    },
   ) =>
     apiFetch<TournamentDetail>(
-      `/tournaments/${id}/regenerate-fixture`,
+      `/tournaments/${tournamentId}/fixtures`,
       { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  updateFixtureOption: (
+    tournamentId: number,
+    fixtureId: number,
+    payload: {
+      label?: string;
+      teamCount: number;
+      days: DayConfigInput[];
+      matches?: GeneratedMatchPreview[];
+      audit?: FixtureAudit;
+    },
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/fixtures/${fixtureId}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  lockFixtureOption: (tournamentId: number, fixtureId: number) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/fixtures/${fixtureId}/lock`,
+      { method: 'POST' },
+      true,
+    ),
+
+  selectFixtureOption: (tournamentId: number, fixtureId: number) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/fixtures/${fixtureId}/select`,
+      { method: 'POST' },
+      true,
+    ),
+
+  deleteFixtureOption: (tournamentId: number, fixtureId: number) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/fixtures/${fixtureId}`,
+      { method: 'DELETE' },
       true,
     ),
 
@@ -90,7 +134,8 @@ export const api = {
     teams: Array<{
       slotNumber: number;
       realName?: string | null;
-      delegation?: string;
+      delegateOne?: string;
+      delegateTwo?: string;
       color?: string;
     }>,
   ) =>

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Edit3,
+  Lock,
   Minus,
   Plus,
   Printer,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  FixtureOptionRecord,
   MatchRecord,
   TeamSlot,
   TournamentDetail,
@@ -36,6 +38,12 @@ export default function FixtureView({
   isAdmin,
   onSaveScore,
 }: FixtureViewProps) {
+  const lockedOptions = detail.fixtureOptions.filter((o) => o.is_locked);
+  const hasOfficialFixture = detail.matches.length > 0;
+
+  const [selectedLockedId, setSelectedLockedId] = useState<number | null>(
+    lockedOptions.length > 0 ? Number(lockedOptions[0].id) : null,
+  );
   const [selectedDay, setSelectedDay] = useState<number>(
     detail.days.length > 0 ? Number(detail.days[0].day_number) : 1,
   );
@@ -46,6 +54,126 @@ export default function FixtureView({
   const [awayScore, setAwayScore] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (detail.days.length > 0) {
+      setSelectedDay(Number(detail.days[0].day_number));
+    }
+  }, [detail.tournament.id, detail.days]);
+
+  useEffect(() => {
+    if (lockedOptions.length > 0) {
+      const exists = lockedOptions.some(
+        (o) => Number(o.id) === selectedLockedId,
+      );
+      if (!exists) {
+        setSelectedLockedId(Number(lockedOptions[0].id));
+      }
+    }
+  }, [lockedOptions, selectedLockedId]);
+
+  // If no official fixture is selected yet, show public view of LOCKED fixture options (for sharing before draw!)
+  if (!hasOfficialFixture) {
+    if (lockedOptions.length === 0) {
+      return (
+        <div className="bg-white rounded-2xl border border-stone-200/80 p-10 text-center space-y-2">
+          <p className="font-display text-base font-bold text-[#0b1117]">
+            Fixture en preparación
+          </p>
+          <p className="text-xs text-stone-500 max-w-xs mx-auto">
+            La organización está definiendo las opciones de fixture. Pronto
+            podrás ver los horarios aquí.
+          </p>
+        </div>
+      );
+    }
+
+    const activeOption: FixtureOptionRecord =
+      lockedOptions.find((o) => Number(o.id) === selectedLockedId) ||
+      lockedOptions[0];
+
+    return (
+      <div className="space-y-4">
+        <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#0b1117]">
+            <Lock className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Opciones de fixture fijadas para el sorteo</span>
+          </div>
+          <p className="text-xs text-stone-500">
+            Elige la cantidad de equipos para ver el rol de partidos previsto
+            antes del sorteo de bolillos.
+          </p>
+
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {lockedOptions.map((opt) => {
+              const active = Number(opt.id) === Number(activeOption.id);
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => setSelectedLockedId(Number(opt.id))}
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                    active
+                      ? 'bg-[#0b1117] text-emerald-400'
+                      : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          {activeOption.days_config.map((day) => {
+            const dayMatches = activeOption.matches_data.filter(
+              (m) => m.dayNumber === day.dayNumber,
+            );
+            return (
+              <section key={day.dayNumber} className="space-y-2">
+                <div className="flex items-baseline justify-between px-1">
+                  <h2 className="font-display text-sm font-bold uppercase tracking-wider text-stone-800">
+                    {day.label}
+                    {day.eventDate ? ` · ${day.eventDate}` : ''}
+                  </h2>
+                  <span className="text-[11px] font-medium text-stone-400">
+                    {day.startTime} – {day.endTime}
+                  </span>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100 overflow-hidden">
+                  {dayMatches.map((m) => (
+                    <div
+                      key={m.globalOrder}
+                      className="px-4 py-3.5 flex items-center gap-3"
+                    >
+                      <div className="w-12 shrink-0 text-center">
+                        <p className="font-display text-sm font-bold text-[#0b1117] tabular-nums">
+                          {m.scheduledTime}
+                        </p>
+                      </div>
+                      <div className="w-px h-8 bg-stone-100 shrink-0" />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <p className="text-sm font-semibold text-[#0b1117]">
+                          Equipo {m.homeSlot}
+                        </p>
+                        <p className="text-sm font-semibold text-[#0b1117]">
+                          Equipo {m.awaySlot}
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-300">
+                        vs
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   const slotMap = new Map<number, TeamSlot>(
     detail.teamSlots.map((s) => [Number(s.slot_number), s]),
@@ -101,7 +229,7 @@ export default function FixtureView({
 
   return (
     <div className="space-y-4">
-      {/* Day selector — clean segmented pills */}
+      {/* Day selector */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 no-print">
         {detail.days.map((day) => {
           const active = !showAllDays && Number(day.day_number) === selectedDay;
@@ -142,7 +270,7 @@ export default function FixtureView({
         )}
       </div>
 
-      {/* Matches list — airy, minimalist sports scoreboard cards */}
+      {/* Matches list */}
       <div className="space-y-5">
         {visibleDays.map((day) => {
           const dayMatches = detail.matches.filter(
@@ -160,150 +288,140 @@ export default function FixtureView({
                 </span>
               </div>
 
-              {dayMatches.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-stone-200/70 p-8 text-center text-sm text-stone-400">
-                  Sin partidos en esta jornada.
-                </div>
-              ) : (
-                <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                  {dayMatches.map((m) => {
-                    const isFirst = Number(m.order_in_day) === 1;
-                    const isPlayed =
-                      m.status === 'played' &&
-                      m.home_score !== null &&
-                      m.away_score !== null;
-                    const homeWon =
-                      isPlayed && Number(m.home_score) > Number(m.away_score);
-                    const awayWon =
-                      isPlayed && Number(m.away_score) > Number(m.home_score);
+              <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                {dayMatches.map((m) => {
+                  const isFirst = Number(m.order_in_day) === 1;
+                  const isPlayed =
+                    m.status === 'played' &&
+                    m.home_score !== null &&
+                    m.away_score !== null;
+                  const homeWon =
+                    isPlayed && Number(m.home_score) > Number(m.away_score);
+                  const awayWon =
+                    isPlayed && Number(m.away_score) > Number(m.home_score);
 
-                    return (
-                      <div
-                        key={m.id}
-                        className="px-3.5 sm:px-5 py-3.5 flex items-center gap-3"
-                      >
-                        {/* Left column: punctual time */}
-                        <div className="w-12 sm:w-14 shrink-0 text-center">
-                          <p className="font-display text-sm font-bold text-[#0b1117] tabular-nums">
-                            {m.scheduled_time}
-                          </p>
-                          {isAdmin && isFirst && (
+                  return (
+                    <div
+                      key={m.id}
+                      className="px-3.5 sm:px-5 py-3.5 flex items-center gap-3"
+                    >
+                      <div className="w-12 sm:w-14 shrink-0 text-center">
+                        <p className="font-display text-sm font-bold text-[#0b1117] tabular-nums">
+                          {m.scheduled_time}
+                        </p>
+                        {isAdmin && isFirst && (
+                          <span
+                            title="Primer partido del día"
+                            className="inline-flex items-center justify-center text-amber-500 mt-0.5"
+                          >
+                            <Sunrise className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="w-px h-9 bg-stone-100 shrink-0" />
+
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <span
-                              title="Primer partido del día"
-                              className="inline-flex items-center justify-center text-amber-500 mt-0.5"
+                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              style={{
+                                backgroundColor: getTeamColor(
+                                  Number(m.home_slot),
+                                ),
+                              }}
+                            />
+                            <span
+                              className={`text-sm truncate ${
+                                homeWon
+                                  ? 'font-extrabold text-[#0b1117]'
+                                  : isPlayed
+                                    ? 'font-medium text-stone-500'
+                                    : 'font-semibold text-[#0b1117]'
+                              }`}
                             >
-                              <Sunrise className="h-3.5 w-3.5" />
+                              {getTeamLabel(Number(m.home_slot))}
+                            </span>
+                          </div>
+                          {isPlayed && (
+                            <span
+                              className={`font-display text-sm tabular-nums ${
+                                homeWon
+                                  ? 'font-bold text-emerald-600'
+                                  : 'font-semibold text-stone-400'
+                              }`}
+                            >
+                              {m.home_score}
                             </span>
                           )}
                         </div>
 
-                        {/* Vertical divider */}
-                        <div className="w-px h-9 bg-stone-100 shrink-0" />
-
-                        {/* Center: clean 2-row team matchup (works on 320px phones!) */}
-                        <div className="flex-1 min-w-0 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="h-2.5 w-2.5 rounded-full shrink-0"
-                                style={{
-                                  backgroundColor: getTeamColor(
-                                    Number(m.home_slot),
-                                  ),
-                                }}
-                              />
-                              <span
-                                className={`text-sm truncate ${
-                                  homeWon
-                                    ? 'font-extrabold text-[#0b1117]'
-                                    : isPlayed
-                                      ? 'font-medium text-stone-500'
-                                      : 'font-semibold text-[#0b1117]'
-                                }`}
-                              >
-                                {getTeamLabel(Number(m.home_slot))}
-                              </span>
-                            </div>
-                            {isPlayed && (
-                              <span
-                                className={`font-display text-sm tabular-nums ${
-                                  homeWon
-                                    ? 'font-bold text-emerald-600'
-                                    : 'font-semibold text-stone-400'
-                                }`}
-                              >
-                                {m.home_score}
-                              </span>
-                            )}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              style={{
+                                backgroundColor: getTeamColor(
+                                  Number(m.away_slot),
+                                ),
+                              }}
+                            />
+                            <span
+                              className={`text-sm truncate ${
+                                awayWon
+                                  ? 'font-extrabold text-[#0b1117]'
+                                  : isPlayed
+                                    ? 'font-medium text-stone-500'
+                                    : 'font-semibold text-[#0b1117]'
+                              }`}
+                            >
+                              {getTeamLabel(Number(m.away_slot))}
+                            </span>
                           </div>
-
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="h-2.5 w-2.5 rounded-full shrink-0"
-                                style={{
-                                  backgroundColor: getTeamColor(
-                                    Number(m.away_slot),
-                                  ),
-                                }}
-                              />
-                              <span
-                                className={`text-sm truncate ${
-                                  awayWon
-                                    ? 'font-extrabold text-[#0b1117]'
-                                    : isPlayed
-                                      ? 'font-medium text-stone-500'
-                                      : 'font-semibold text-[#0b1117]'
-                                }`}
-                              >
-                                {getTeamLabel(Number(m.away_slot))}
-                              </span>
-                            </div>
-                            {isPlayed && (
-                              <span
-                                className={`font-display text-sm tabular-nums ${
-                                  awayWon
-                                    ? 'font-bold text-emerald-600'
-                                    : 'font-semibold text-stone-400'
-                                }`}
-                              >
-                                {m.away_score}
-                              </span>
-                            )}
-                          </div>
-
-                          {m.notes && (
-                            <p className="text-[11px] text-stone-400 truncate">
-                              {m.notes}
-                            </p>
+                          {isPlayed && (
+                            <span
+                              className={`font-display text-sm tabular-nums ${
+                                awayWon
+                                  ? 'font-bold text-emerald-600'
+                                  : 'font-semibold text-stone-400'
+                              }`}
+                            >
+                              {m.away_score}
+                            </span>
                           )}
                         </div>
 
-                        {/* Right: subtle status or Admin score edit button */}
-                        {isAdmin ? (
-                          <button
-                            onClick={() => openScoreModal(m)}
-                            className="shrink-0 p-2.5 rounded-xl bg-stone-100 text-stone-700 active:bg-emerald-100 active:text-emerald-800 transition-colors no-print"
-                            title="Editar marcador"
-                          >
-                            <Edit3 className="h-4 w-4" />
-                          </button>
-                        ) : !isPlayed ? (
-                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-stone-300">
-                            vs
-                          </span>
-                        ) : null}
+                        {m.notes && (
+                          <p className="text-[11px] text-stone-400 truncate">
+                            {m.notes}
+                          </p>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+
+                      {isAdmin ? (
+                        <button
+                          onClick={() => openScoreModal(m)}
+                          className="shrink-0 p-2.5 rounded-xl bg-stone-100 text-stone-700 active:bg-emerald-100 active:text-emerald-800 transition-colors no-print"
+                          title="Editar marcador"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                      ) : !isPlayed ? (
+                        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-stone-300">
+                          vs
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           );
         })}
       </div>
 
-      {/* Constraint Audit Panel — ADMIN ONLY (zero clutter for public spectators!) */}
+      {/* Admin-only constraint audit */}
       {isAdmin && (
         <section className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3 no-print">
           <div className="flex items-center justify-between gap-2">
@@ -436,7 +554,7 @@ export default function FixtureView({
         </section>
       )}
 
-      {/* Score Modal (Admin) */}
+      {/* Score Modal */}
       {editingMatch && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
           <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
