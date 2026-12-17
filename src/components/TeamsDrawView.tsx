@@ -65,7 +65,7 @@ export default function TeamsDrawView({
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
               <Users className="h-5 w-5" />
             </div>
             <div>
@@ -82,7 +82,7 @@ export default function TeamsDrawView({
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white text-sm font-semibold shadow-sm disabled:opacity-60"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-sm font-semibold shadow-sm disabled:opacity-60"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -143,7 +143,7 @@ export default function TeamsDrawView({
                         )
                       }
                       placeholder="Nombre del equipo..."
-                      className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                     <input
                       type="text"
@@ -157,7 +157,7 @@ export default function TeamsDrawView({
                         )
                       }
                       placeholder="Club / Delegación"
-                      className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
                 ) : (
