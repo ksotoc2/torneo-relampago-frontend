@@ -61,21 +61,19 @@ export default function TeamsDrawView({
   ).length;
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+    <form onSubmit={handleSave} className="space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
               <Users className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Sorteo de Bolillos y Equipos Inscritos
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                Sorteo de Bolillos y Equipos
               </h2>
               <p className="text-xs text-slate-500">
-                {assignedCount} de {drafts.length} bolillos asignados a equipos
-                reales. Mientras estén vacíos, el fixture muestra &quot;Equipo
-                1&quot;, &quot;Equipo 2&quot;, etc.
+                {assignedCount} de {drafts.length} bolillos asignados.
               </p>
             </div>
           </div>
@@ -84,33 +82,33 @@ export default function TeamsDrawView({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm disabled:opacity-60"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 active:bg-indigo-700 text-white text-sm font-semibold shadow-sm disabled:opacity-60"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              Guardar asignación del sorteo
+              Guardar sorteo
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {drafts.map((slot) => (
             <div
               key={slot.slot_number}
-              className="rounded-xl border border-slate-200 p-4 flex items-center gap-4 bg-slate-50/60"
+              className="rounded-2xl border border-slate-200 p-4 flex items-start sm:items-center gap-3.5 bg-slate-50/70"
             >
               <div
-                className="h-11 w-11 rounded-xl text-white font-bold flex items-center justify-center shrink-0 shadow-xs text-sm"
+                className="h-11 w-11 rounded-xl text-white font-extrabold flex items-center justify-center shrink-0 shadow-xs text-sm"
                 style={{ backgroundColor: slot.color || '#2563eb' }}
               >
                 #{slot.slot_number}
               </div>
 
-              <div className="flex-1 space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="flex-1 space-y-2 min-w-0">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Bolillo · {slot.placeholder_name}
                   </span>
@@ -126,7 +124,7 @@ export default function TeamsDrawView({
                         )
                       }
                       title="Color del equipo"
-                      className="h-6 w-8 rounded border border-slate-200 cursor-pointer"
+                      className="h-7 w-9 rounded-lg border border-slate-200 cursor-pointer"
                     />
                   )}
                 </div>
@@ -144,8 +142,8 @@ export default function TeamsDrawView({
                           e.target.value,
                         )
                       }
-                      placeholder="Nombre del equipo real..."
-                      className="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      placeholder="Nombre del equipo..."
+                      className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <input
                       type="text"
@@ -158,8 +156,8 @@ export default function TeamsDrawView({
                           e.target.value,
                         )
                       }
-                      placeholder="Delegación / Club (opcional)"
-                      className="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      placeholder="Club / Delegación"
+                      className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                 ) : (
