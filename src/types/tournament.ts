@@ -63,6 +63,13 @@ export interface TeamSlot {
   color: string;
 }
 
+export type MatchStatus =
+  | 'scheduled'
+  | 'first_half'
+  | 'halftime'
+  | 'second_half'
+  | 'played';
+
 export interface MatchRecord {
   id: number;
   tournament_id: number;
@@ -74,7 +81,7 @@ export interface MatchRecord {
   away_slot: number;
   home_score: number | null;
   away_score: number | null;
-  status: 'scheduled' | 'played';
+  status: MatchStatus;
   notes: string;
 }
 

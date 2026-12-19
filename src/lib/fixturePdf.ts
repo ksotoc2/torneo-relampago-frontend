@@ -17,7 +17,7 @@ interface PdfMatchItem {
   awaySlot: number;
   homeScore?: number | null;
   awayScore?: number | null;
-  status?: 'scheduled' | 'played';
+  status?: 'scheduled' | 'first_half' | 'halftime' | 'second_half' | 'played';
 }
 
 interface PdfDayItem {

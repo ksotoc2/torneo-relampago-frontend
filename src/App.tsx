@@ -2,13 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   AlertCircle,
+  CalendarDays,
   CheckCircle2,
   Dices,
   ExternalLink,
+  Flame,
   Loader2,
   LogOut,
+  Radio,
+  Shield,
   SlidersHorizontal,
   Trash2,
+  Trophy,
+  Users,
 } from 'lucide-react';
 import AdminsView from './components/AdminsView';
 import FixtureBuilder from './components/FixtureBuilder';
@@ -24,6 +30,7 @@ import {
 } from './lib/firebase';
 import type {
   AuthState,
+  MatchStatus,
   TournamentDetail,
   TournamentSummary,
 } from './types/tournament';
@@ -128,6 +135,21 @@ export default function App() {
     loadTournaments();
   }, [loadTournaments]);
 
+  // Silent real-time polling every 15s so spectators see live match updates automatically
+  useEffect(() => {
+    if (activeId === null) return;
+    const interval = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const fresh = await api.getTournament(activeId);
+        setDetail(fresh);
+      } catch {
+        // ignore transient background refresh errors
+      }
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [activeId]);
+
   const handleSelectTournament = async (id: number) => {
     setActiveId(id);
     setLoading(true);
@@ -194,20 +216,23 @@ export default function App() {
     showToast('Equipos y delegados guardados.');
   };
 
-  const handleSaveScore = async (
+  const handleSaveMatch = async (
     matchId: number,
-    homeScore: number | null,
-    awayScore: number | null,
-    notes: string,
+    payload: {
+      homeScore: number | null;
+      awayScore: number | null;
+      status: MatchStatus;
+      notes: string;
+    },
   ) => {
     if (!detail) return;
-    const updated = await api.updateMatchScore(detail.tournament.id, matchId, {
-      homeScore,
-      awayScore,
-      notes,
-    });
+    const updated = await api.updateMatchScore(
+      detail.tournament.id,
+      matchId,
+      payload,
+    );
     setDetail(updated);
-    showToast('Marcador actualizado.');
+    showToast('Partido actualizado en tiempo real.');
   };
 
   const handleDeleteTournament = async () => {
@@ -224,16 +249,25 @@ export default function App() {
     await loadTournaments();
   };
 
+  const liveMatchesCount =
+    detail?.matches.filter(
+      (m) =>
+        m.status === 'first_half' ||
+        m.status === 'halftime' ||
+        m.status === 'second_half',
+    ).length ?? 0;
+
   const navItems: Array<{
     id: ActiveTab;
     label: string;
+    icon: typeof CalendarDays;
     adminOnly?: boolean;
   }> = [
-    { id: 'fixture', label: 'Partidos' },
-    { id: 'standings', label: 'Posiciones' },
-    { id: 'builder', label: 'Fixture', adminOnly: true },
-    { id: 'teams', label: 'Sorteo', adminOnly: true },
-    { id: 'admins', label: 'Admins', adminOnly: true },
+    { id: 'fixture', label: 'Partidos', icon: CalendarDays },
+    { id: 'standings', label: 'Posiciones', icon: Trophy },
+    { id: 'builder', label: 'Fixture', icon: SlidersHorizontal, adminOnly: true },
+    { id: 'teams', label: 'Sorteo', icon: Users, adminOnly: true },
+    { id: 'admins', label: 'Admins', icon: Shield, adminOnly: true },
   ];
 
   const visibleNav = navItems.filter(
@@ -241,23 +275,54 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-stone-900 flex flex-col">
-      {/* Minimalist White Header */}
-      <header className="bg-white/95 backdrop-blur border-b border-stone-200/80 sticky top-0 z-30 no-print">
-        <div className="max-w-2xl mx-auto px-4 pt-3.5 space-y-2.5">
+    <div className="min-h-screen bg-gradient-to-b from-[#f5f3f0] via-[#f4f5f7] to-[#eef0f3] text-slate-900 flex flex-col">
+      {/* Bold Animated Stadium Hero Header */}
+      <header className="relative overflow-hidden bg-gradient-to-br from-[#070b12] via-[#111623] to-[#281308] text-white sticky top-0 z-30 shadow-[0_8px_30px_rgba(0,0,0,0.28)] no-print">
+        {/* Animated orange stadium spotlight glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-12 h-56 w-56 rounded-full bg-orange-500/30 blur-3xl animate-stadium-glow"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-amber-500/20 blur-3xl animate-stadium-glow"
+        />
+
+        <div className="relative max-w-3xl mx-auto px-4 pt-4 pb-3 space-y-3.5">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src="/logo.jpg"
-                alt="Logo del campeonato"
-                className="h-11 w-11 rounded-xl object-cover border border-stone-200/80 shrink-0"
-              />
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="relative shrink-0">
+                <img
+                  src="/logo.jpg"
+                  alt="Emblema del campeonato"
+                  className="h-12 w-12 sm:h-13 sm:w-13 rounded-2xl object-cover ring-2 ring-orange-500/70 shadow-[0_0_20px_rgba(249,115,22,0.45)] transition-transform duration-300 hover:scale-105"
+                />
+                {liveMatchesCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-85" />
+                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-orange-500 border-2 border-[#0b1117]" />
+                  </span>
+                )}
+              </div>
+
               <div className="min-w-0">
-                <h1 className="font-display text-base sm:text-lg font-bold text-stone-900 leading-tight truncate">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-400">
+                    <Flame className="h-3 w-3" />
+                    {detail?.tournament.sport || 'Torneo Relámpago'}
+                  </span>
+                  {liveMatchesCount > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[10px] font-extrabold uppercase tracking-wider">
+                      <Radio className="h-2.5 w-2.5 animate-pulse" />
+                      {liveMatchesCount} en vivo
+                    </span>
+                  )}
+                </div>
+                <h1 className="font-display text-lg sm:text-xl font-bold leading-tight tracking-tight truncate">
                   {detail?.tournament.name || 'Campeonato Relámpago'}
                 </h1>
                 {detail?.tournament.organizer_sector && (
-                  <p className="text-[11px] text-stone-400 truncate">
+                  <p className="text-[11px] text-slate-300/80 truncate">
                     Organiza {detail.tournament.organizer_sector}
                   </p>
                 )}
@@ -265,16 +330,15 @@ export default function App() {
             </div>
 
             {authState.isAdmin && (
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {detail && detail.matches.length > 0 && (
                   <button
                     onClick={() => setBolilloMode((v) => !v)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all active:scale-95 ${
                       bolilloMode
-                        ? 'bg-orange-50 text-orange-700 border border-orange-200'
-                        : 'text-stone-500 hover:bg-stone-100'
+                        ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 shadow-sm'
+                        : 'bg-white/10 text-slate-200 hover:bg-white/15'
                     }`}
-                    title="Alternar vista de bolillos"
                   >
                     <Dices className="h-3.5 w-3.5" />
                     Bolillos
@@ -283,7 +347,7 @@ export default function App() {
                 {detail && (
                   <button
                     onClick={handleDeleteTournament}
-                    className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-stone-100"
+                    className="p-2 rounded-xl bg-white/10 text-slate-300 hover:text-red-400 hover:bg-white/15 transition-colors active:scale-95"
                     title="Eliminar torneo"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -291,7 +355,7 @@ export default function App() {
                 )}
                 <button
                   onClick={handleSignOut}
-                  className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100"
+                  className="p-2 rounded-xl bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 transition-colors active:scale-95"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -304,31 +368,38 @@ export default function App() {
             <select
               value={activeId ?? ''}
               onChange={(e) => handleSelectTournament(Number(e.target.value))}
-              className="w-full px-3 py-1.5 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg text-stone-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full px-3.5 py-2 text-xs font-bold bg-white/10 border border-white/15 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
             >
               {tournaments.map((t) => (
-                <option key={t.id} value={t.id}>
+                <option key={t.id} value={t.id} className="text-slate-900">
                   {t.name}
                 </option>
               ))}
             </select>
           )}
 
-          {/* Clean underline tabs */}
-          <nav className="flex items-center gap-5 overflow-x-auto no-scrollbar">
+          {/* Vibrant glowing pill tab bar */}
+          <nav
+            className="grid gap-1.5 bg-white/10 backdrop-blur-md p-1 rounded-2xl border border-white/10"
+            style={{
+              gridTemplateColumns: `repeat(${visibleNav.length}, minmax(0, 1fr))`,
+            }}
+          >
             {visibleNav.map((item) => {
+              const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`pb-2.5 pt-1 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
+                  className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-extrabold transition-all duration-200 active:scale-95 ${
                     active
-                      ? 'border-orange-600 text-stone-950'
-                      : 'border-transparent text-stone-400 hover:text-stone-700'
+                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 shadow-[0_4px_16px_rgba(249,115,22,0.45)]'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  {item.label}
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
@@ -337,11 +408,11 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-2xl w-full mx-auto px-4 py-5 flex-1 space-y-4">
+      <main className="max-w-3xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
         {signInWarning && (
           <div
             role="alert"
-            className="bg-amber-50 border border-amber-200 text-amber-900 px-3.5 py-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs no-print"
+            className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shadow-sm animate-fade-up no-print"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -364,12 +435,12 @@ export default function App() {
         {error && (
           <div
             role="alert"
-            className="bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 rounded-xl flex items-center justify-between text-xs"
+            className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl flex items-center justify-between text-xs shadow-sm"
           >
             <span>{error}</span>
             <button
               onClick={() => loadTournaments(activeId ?? undefined)}
-              className="font-semibold underline shrink-0"
+              className="font-bold underline shrink-0"
             >
               Reintentar
             </button>
@@ -377,40 +448,44 @@ export default function App() {
         )}
 
         {authState.isAdmin && activeTab === 'builder' ? (
-          <FixtureBuilder
-            isAdmin={authState.isAdmin}
-            activeTournament={detail}
-            onRequestSignIn={handleSignIn}
-            onTournamentUpdated={handleTournamentUpdated}
-          />
+          <div className="animate-fade-up">
+            <FixtureBuilder
+              isAdmin={authState.isAdmin}
+              activeTournament={detail}
+              onRequestSignIn={handleSignIn}
+              onTournamentUpdated={handleTournamentUpdated}
+            />
+          </div>
         ) : authState.isAdmin && activeTab === 'admins' ? (
-          <AdminsView
-            currentUserEmail={authState.email}
-            onNotify={showToast}
-          />
+          <div className="animate-fade-up">
+            <AdminsView
+              currentUserEmail={authState.email}
+              onNotify={showToast}
+            />
+          </div>
         ) : loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-stone-400 gap-2">
-            <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
-            <p className="text-xs">Cargando...</p>
+          <div className="py-24 flex flex-col items-center justify-center text-slate-400 gap-3">
+            <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
+            <p className="text-xs font-semibold">Cargando campeonato...</p>
           </div>
         ) : !detail ? (
-          <div className="bg-white rounded-2xl border border-stone-200/70 p-10 text-center space-y-3">
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-10 text-center space-y-4 shadow-md animate-fade-up">
             <img
               src="/logo.jpg"
               alt="Logo del campeonato"
-              className="h-16 w-16 rounded-2xl object-cover mx-auto border border-stone-200"
+              className="h-20 w-20 rounded-2xl object-cover mx-auto ring-2 ring-orange-500/50 shadow-[0_8px_24px_rgba(249,115,22,0.25)]"
             />
-            <h2 className="font-display text-base font-bold text-stone-900">
+            <h2 className="font-display text-lg font-bold text-slate-900">
               Próximamente
             </h2>
-            <p className="text-xs text-stone-500 max-w-xs mx-auto">
-              El rol de partidos aparecerá aquí en cuanto la organización
-              publique el fixture.
+            <p className="text-xs text-slate-500 max-w-xs mx-auto">
+              El rol de partidos y el seguimiento en vivo aparecerán aquí en
+              cuanto la organización publique el fixture.
             </p>
             {authState.isAdmin && (
               <button
                 onClick={() => setActiveTab('builder')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold mt-1"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-xs font-extrabold shadow-md active:scale-95 transition-transform"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Crear campeonato y fixtures
@@ -422,14 +497,16 @@ export default function App() {
             detail={detail}
             bolilloMode={authState.isAdmin ? bolilloMode : false}
             isAdmin={authState.isAdmin}
-            onSaveScore={handleSaveScore}
+            onSaveMatch={handleSaveMatch}
           />
         ) : authState.isAdmin && activeTab === 'teams' ? (
-          <TeamsDrawView
-            detail={detail}
-            isAdmin={authState.isAdmin}
-            onSaveTeams={handleSaveTeams}
-          />
+          <div className="animate-fade-up">
+            <TeamsDrawView
+              detail={detail}
+              isAdmin={authState.isAdmin}
+              onSaveTeams={handleSaveTeams}
+            />
+          </div>
         ) : (
           <StandingsView
             detail={detail}
@@ -438,10 +515,10 @@ export default function App() {
         )}
       </main>
 
-      {/* Discreet Minimalist Footer */}
-      <footer className="max-w-2xl w-full mx-auto px-4 pt-6 pb-8 text-center no-print">
-        <div className="border-t border-stone-200/70 pt-5 flex flex-col items-center gap-1">
-          <p className="text-[11px] text-stone-400">
+      {/* Discreet Footer with low-profile Admin login */}
+      <footer className="max-w-3xl w-full mx-auto px-4 pt-6 pb-8 text-center no-print">
+        <div className="border-t border-slate-200/80 pt-5 flex flex-col items-center gap-1">
+          <p className="text-[11px] font-medium text-slate-500">
             {detail?.tournament.name || 'Campeonato Relámpago'} ·{' '}
             {new Date().getFullYear()}
           </p>
@@ -449,7 +526,7 @@ export default function App() {
           {(detail?.tournament.organizer_sector ||
             detail?.tournament.organizer_delegate_one ||
             detail?.tournament.organizer_delegate_two) && (
-            <div className="text-[11px] text-stone-400 space-y-0.5">
+            <div className="text-[11px] text-slate-400 space-y-0.5">
               {detail.tournament.organizer_sector && (
                 <p>Organiza: {detail.tournament.organizer_sector}</p>
               )}
@@ -468,12 +545,12 @@ export default function App() {
           )}
 
           {authState.authenticated ? (
-            <div className="flex items-center gap-2 text-[11px] text-stone-400 pt-1">
+            <div className="flex items-center gap-2 text-[11px] text-slate-400 pt-1">
               <span>{authState.email}</span>
               <span>·</span>
               <button
                 onClick={handleSignOut}
-                className="underline hover:text-stone-600"
+                className="underline hover:text-slate-600"
               >
                 Salir
               </button>
@@ -481,7 +558,7 @@ export default function App() {
           ) : (
             <button
               onClick={handleSignIn}
-              className="text-[11px] text-stone-400/70 hover:text-stone-600 transition-colors pt-1"
+              className="text-[11px] text-slate-400/70 hover:text-slate-600 transition-colors pt-1"
             >
               Acceso organización
             </button>
@@ -490,7 +567,7 @@ export default function App() {
       </footer>
 
       {toast && (
-        <div className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-stone-900 text-white px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 text-xs font-medium no-print">
+        <div className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-[#0b1117] text-white px-4 py-3 rounded-2xl shadow-xl border border-orange-500/30 flex items-center gap-2 text-xs font-bold animate-modal-spring no-print">
           <CheckCircle2 className="h-4 w-4 text-orange-400 shrink-0" />
           <span>{toast}</span>
         </div>

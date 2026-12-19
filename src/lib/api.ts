@@ -168,8 +168,9 @@ export const api = {
     tournamentId: number,
     matchId: number,
     payload: {
-      homeScore: number | null;
-      awayScore: number | null;
+      homeScore?: number | null;
+      awayScore?: number | null;
+      status?: 'scheduled' | 'first_half' | 'halftime' | 'second_half' | 'played';
       notes?: string;
     },
   ) =>
