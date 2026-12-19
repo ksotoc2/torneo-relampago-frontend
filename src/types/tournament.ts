@@ -18,6 +18,9 @@ export interface TournamentSummary {
   id: number;
   name: string;
   sport: string;
+  organizer_sector: string;
+  organizer_delegate_one: string;
+  organizer_delegate_two: string;
   team_count: number;
   days_count: number;
   win_points: number;

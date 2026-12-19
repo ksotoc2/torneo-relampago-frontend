@@ -7,10 +7,12 @@ import {
   ChevronUp,
   Clock,
   Dices,
+  FileDown,
   FolderPlus,
   Loader2,
   Lock,
   Minus,
+  Pencil,
   Plus,
   Save,
   Sparkles,
@@ -18,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { exportFixtureOptionToPdf } from '../lib/fixturePdf';
 import {
   distributeMatchesAcrossDays,
   previewPunctualTimes,
@@ -58,12 +61,16 @@ export default function FixtureBuilder({
   onRequestSignIn,
   onTournamentUpdated,
 }: FixtureBuilderProps) {
-  // New tournament creation form
+  // New tournament creation / edit organizer form
   const [showNewTournamentForm, setShowNewTournamentForm] = useState(
     !activeTournament,
   );
+  const [editingTournamentInfo, setEditingTournamentInfo] = useState(false);
   const [newName, setNewName] = useState('Campeonato Relámpago 2026');
   const [newSport, setNewSport] = useState('Fútbol');
+  const [organizerSector, setOrganizerSector] = useState('');
+  const [organizerDelegateOne, setOrganizerDelegateOne] = useState('');
+  const [organizerDelegateTwo, setOrganizerDelegateTwo] = useState('');
   const [winPoints, setWinPoints] = useState('3');
   const [drawPoints, setDrawPoints] = useState('1');
   const [lossPoints, setLossPoints] = useState('0');
@@ -202,26 +209,74 @@ export default function FixtureBuilder({
     setPreview(null);
   };
 
-  const handleCreateTournament = async (e: React.FormEvent) => {
+  const openEditOrganizer = () => {
+    if (!activeTournament) return;
+    setEditingTournamentInfo(true);
+    setShowNewTournamentForm(true);
+    setNewName(activeTournament.tournament.name);
+    setNewSport(activeTournament.tournament.sport);
+    setOrganizerSector(activeTournament.tournament.organizer_sector || '');
+    setOrganizerDelegateOne(
+      activeTournament.tournament.organizer_delegate_one || '',
+    );
+    setOrganizerDelegateTwo(
+      activeTournament.tournament.organizer_delegate_two || '',
+    );
+  };
+
+  const openCreateTournament = () => {
+    setEditingTournamentInfo(false);
+    setShowNewTournamentForm(true);
+    setNewName('Campeonato Relámpago 2026');
+    setNewSport('Fútbol');
+    setOrganizerSector('');
+    setOrganizerDelegateOne('');
+    setOrganizerDelegateTwo('');
+  };
+
+  const handleSaveTournamentForm = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setCreatingTournament(true);
     try {
-      const created = await api.createTournament({
-        name: newName.trim() || 'Campeonato Relámpago',
-        sport: newSport.trim() || 'Fútbol',
-        winPoints: Math.max(0, Number(winPoints) || 0),
-        drawPoints: Math.max(0, Number(drawPoints) || 0),
-        lossPoints: Math.max(0, Number(lossPoints) || 0),
-      });
-      setShowNewTournamentForm(false);
-      onTournamentUpdated(
-        created,
-        `Campeonato "${created.tournament.name}" creado. Ahora genera tus opciones de fixture.`,
-      );
+      if (editingTournamentInfo && activeTournament) {
+        const updated = await api.updateTournament(
+          activeTournament.tournament.id,
+          {
+            name: newName.trim() || activeTournament.tournament.name,
+            sport: newSport.trim() || 'Fútbol',
+            organizerSector: organizerSector.trim(),
+            organizerDelegateOne: organizerDelegateOne.trim(),
+            organizerDelegateTwo: organizerDelegateTwo.trim(),
+          },
+        );
+        setShowNewTournamentForm(false);
+        setEditingTournamentInfo(false);
+        onTournamentUpdated(
+          updated,
+          'Datos del campeonato y organizadores actualizados.',
+        );
+      } else {
+        const created = await api.createTournament({
+          name: newName.trim() || 'Campeonato Relámpago',
+          sport: newSport.trim() || 'Fútbol',
+          organizerSector: organizerSector.trim(),
+          organizerDelegateOne: organizerDelegateOne.trim(),
+          organizerDelegateTwo: organizerDelegateTwo.trim(),
+          winPoints: Math.max(0, Number(winPoints) || 0),
+          drawPoints: Math.max(0, Number(drawPoints) || 0),
+          lossPoints: Math.max(0, Number(lossPoints) || 0),
+        });
+        setShowNewTournamentForm(false);
+        setEditingTournamentInfo(false);
+        onTournamentUpdated(
+          created,
+          `Campeonato "${created.tournament.name}" creado. Ahora genera tus opciones de fixture.`,
+        );
+      }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No se pudo crear el campeonato',
+        err instanceof Error ? err.message : 'No se pudo guardar el campeonato',
       );
     } finally {
       setCreatingTournament(false);
@@ -417,10 +472,10 @@ export default function FixtureBuilder({
 
   return (
     <div className="space-y-5">
-      {/* Section 1: Create new tournament or toggle */}
-      {(!activeTournament || showNewTournamentForm) ? (
+      {/* Section 1: Create or edit tournament & organizers */}
+      {!activeTournament || showNewTournamentForm ? (
         <form
-          onSubmit={handleCreateTournament}
+          onSubmit={handleSaveTournamentForm}
           className="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
@@ -430,18 +485,23 @@ export default function FixtureBuilder({
               </div>
               <div>
                 <h2 className="font-display text-base font-bold text-[#0b1117]">
-                  Crear Campeonato
+                  {editingTournamentInfo
+                    ? 'Editar Campeonato y Organizadores'
+                    : 'Crear Campeonato'}
                 </h2>
                 <p className="text-xs text-stone-500">
-                  Luego podrás crear y guardar varios fixtures (ej. 6, 7 u 8
-                  equipos) dentro del mismo campeonato.
+                  Define el sector organizador y sus 2 delegados organizadores
+                  (independientes de los equipos participantes).
                 </p>
               </div>
             </div>
             {activeTournament && (
               <button
                 type="button"
-                onClick={() => setShowNewTournamentForm(false)}
+                onClick={() => {
+                  setShowNewTournamentForm(false);
+                  setEditingTournamentInfo(false);
+                }}
                 className="text-xs font-semibold text-stone-500"
               >
                 Cancelar
@@ -452,7 +512,7 @@ export default function FixtureBuilder({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Nombre del campeonato
+                Nombre del campeonato *
               </label>
               <input
                 type="text"
@@ -475,50 +535,100 @@ export default function FixtureBuilder({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          {/* Organizer Sector + 2 Organizer Delegates */}
+          <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+              Organización del campeonato
+            </p>
             <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                Pts Ganar
+              <label className="block text-xs font-semibold text-stone-700 mb-1">
+                Sector / Equipo organizador
               </label>
               <input
                 type="text"
-                inputMode="numeric"
-                value={winPoints}
-                onChange={(e) =>
-                  setWinPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
-                }
-                className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                maxLength={120}
+                value={organizerSector}
+                onChange={(e) => setOrganizerSector(e.target.value)}
+                placeholder="Ej. Sector Norte / Equipo Los Tigres"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                Pts Empate
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={drawPoints}
-                onChange={(e) =>
-                  setDrawPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
-                }
-                className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                Pts Perder
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={lossPoints}
-                onChange={(e) =>
-                  setLossPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
-                }
-                className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Delegado organizador 1
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={organizerDelegateOne}
+                  onChange={(e) => setOrganizerDelegateOne(e.target.value)}
+                  placeholder="Nombre completo"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Delegado organizador 2
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={organizerDelegateTwo}
+                  onChange={(e) => setOrganizerDelegateTwo(e.target.value)}
+                  placeholder="Nombre completo"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
             </div>
           </div>
+
+          {!editingTournamentInfo && (
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                  Pts Ganar
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={winPoints}
+                  onChange={(e) =>
+                    setWinPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
+                  }
+                  className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                  Pts Empate
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={drawPoints}
+                  onChange={(e) =>
+                    setDrawPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
+                  }
+                  className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                  Pts Perder
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={lossPoints}
+                  onChange={(e) =>
+                    setLossPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
+                  }
+                  className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                />
+              </div>
+            </div>
+          )}
 
           <button
             type="submit"
@@ -528,27 +638,49 @@ export default function FixtureBuilder({
             {creatingTournament ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <FolderPlus className="h-4 w-4 text-emerald-400" />
+              <Save className="h-4 w-4 text-emerald-400" />
             )}
-            Crear campeonato
+            {editingTournamentInfo ? 'Guardar cambios' : 'Crear campeonato'}
           </button>
         </form>
       ) : (
-        <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-xs font-semibold text-stone-500">
-            Campeonato activo:{' '}
-            <strong className="text-[#0b1117]">
+        <div className="bg-white rounded-2xl border border-stone-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#0b1117] truncate">
               {activeTournament.tournament.name}
-            </strong>
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowNewTournamentForm(true)}
-            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Nuevo torneo
-          </button>
+            </p>
+            <p className="text-[11px] text-stone-500 truncate">
+              {activeTournament.tournament.organizer_sector
+                ? `Organiza: ${activeTournament.tournament.organizer_sector}`
+                : 'Sin sector organizador registrado'}
+              {(activeTournament.tournament.organizer_delegate_one ||
+                activeTournament.tournament.organizer_delegate_two) &&
+                ` · ${[
+                  activeTournament.tournament.organizer_delegate_one,
+                  activeTournament.tournament.organizer_delegate_two,
+                ]
+                  .filter(Boolean)
+                  .join(' / ')}`}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={openEditOrganizer}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-stone-700 bg-stone-100 px-2.5 py-1.5 rounded-lg"
+            >
+              <Pencil className="h-3 w-3" />
+              Organizador
+            </button>
+            <button
+              type="button"
+              onClick={openCreateTournament}
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nuevo
+            </button>
+          </div>
         </div>
       )}
 
@@ -560,8 +692,8 @@ export default function FixtureBuilder({
               Fixtures guardados ({savedOptions.length})
             </h2>
             <p className="text-xs text-stone-500">
-              Guarda distintas cantidades de equipos, fíjalas para bloquearlas y
-              selecciona la que se usará oficialmente.
+              Guarda distintas cantidades de equipos, descárgalos en PDF,
+              fíjalos para bloquearlos y selecciona el oficial.
             </p>
           </div>
 
@@ -576,6 +708,11 @@ export default function FixtureBuilder({
               {savedOptions.map((opt) => {
                 const isExpanded = expandedOptionId === Number(opt.id);
                 const isBusyThis = actionOptionId === Number(opt.id);
+                const hasAssignedForSelected =
+                  opt.is_selected &&
+                  activeTournament.teamSlots.some(
+                    (s) => s.real_name && s.real_name.trim().length > 0,
+                  );
                 return (
                   <div
                     key={opt.id}
@@ -615,22 +752,60 @@ export default function FixtureBuilder({
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedOptionId(
-                            isExpanded ? null : Number(opt.id),
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 text-xs font-semibold text-stone-700"
-                      >
-                        {isExpanded ? (
-                          <ChevronUp className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" />
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            exportFixtureOptionToPdf(
+                              activeTournament.tournament,
+                              opt,
+                              [],
+                              false,
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0b1117] text-white text-xs font-bold"
+                          title="Descargar PDF en modo bolillos"
+                        >
+                          <FileDown className="h-3.5 w-3.5 text-emerald-400" />
+                          PDF{hasAssignedForSelected ? ' Bolillos' : ''}
+                        </button>
+
+                        {hasAssignedForSelected && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              exportFixtureOptionToPdf(
+                                activeTournament.tournament,
+                                opt,
+                                activeTournament.teamSlots,
+                                true,
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                            title="Descargar PDF con equipos asignados"
+                          >
+                            <FileDown className="h-3.5 w-3.5" />
+                            PDF Equipos
+                          </button>
                         )}
-                        {isExpanded ? 'Ocultar' : 'Ver rol'}
-                      </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedOptionId(
+                              isExpanded ? null : Number(opt.id),
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 text-xs font-semibold text-stone-700"
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                          {isExpanded ? 'Ocultar' : 'Ver rol'}
+                        </button>
+                      </div>
                     </div>
 
                     {/* Audit chips */}

@@ -440,16 +440,46 @@ export default function App() {
         )}
       </main>
 
-      {/* Discreet Footer with low-profile Admin login */}
+      {/* Discreet Footer with organizer credit and low-profile Admin login */}
       <footer className="max-w-3xl w-full mx-auto px-4 pt-6 pb-8 text-center no-print">
-        <div className="border-t border-stone-200/70 pt-5 flex flex-col items-center gap-2">
-          <p className="text-[11px] text-stone-400">
+        <div className="border-t border-stone-200/70 pt-5 flex flex-col items-center gap-1.5">
+          <p className="text-[11px] font-medium text-stone-500">
             {detail?.tournament.name || 'Campeonato Relámpago'} ·{' '}
             {new Date().getFullYear()}
           </p>
 
+          {(detail?.tournament.organizer_sector ||
+            detail?.tournament.organizer_delegate_one ||
+            detail?.tournament.organizer_delegate_two) && (
+            <p className="text-[11px] text-stone-400">
+              {detail.tournament.organizer_sector && (
+                <span>
+                  Organiza:{' '}
+                  <strong className="font-semibold text-stone-500">
+                    {detail.tournament.organizer_sector}
+                  </strong>
+                </span>
+              )}
+              {detail.tournament.organizer_sector &&
+                (detail.tournament.organizer_delegate_one ||
+                  detail.tournament.organizer_delegate_two) && <span> · </span>}
+              {(detail.tournament.organizer_delegate_one ||
+                detail.tournament.organizer_delegate_two) && (
+                <span>
+                  Delegados:{' '}
+                  {[
+                    detail.tournament.organizer_delegate_one,
+                    detail.tournament.organizer_delegate_two,
+                  ]
+                    .filter(Boolean)
+                    .join(' / ')}
+                </span>
+              )}
+            </p>
+          )}
+
           {authState.authenticated ? (
-            <div className="flex items-center gap-2 text-[11px] text-stone-400">
+            <div className="flex items-center gap-2 text-[11px] text-stone-400 pt-1">
               <span>
                 {authState.isAdmin ? 'Admin:' : 'Sesión:'} {authState.email}
               </span>

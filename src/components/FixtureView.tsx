@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
+  FileDown,
   Lock,
   Minus,
   Plus,
@@ -13,6 +14,10 @@ import {
   Sunrise,
   X,
 } from 'lucide-react';
+import {
+  exportFixtureOptionToPdf,
+  exportOfficialFixtureToPdf,
+} from '../lib/fixturePdf';
 import type {
   FixtureOptionRecord,
   MatchRecord,
@@ -95,13 +100,30 @@ export default function FixtureView({
     return (
       <div className="space-y-4">
         <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#0b1117]">
-            <Lock className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Opciones de fixture fijadas para el sorteo</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0b1117]">
+              <Lock className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Opciones de fixture fijadas para el sorteo</span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                exportFixtureOptionToPdf(
+                  detail.tournament,
+                  activeOption,
+                  [],
+                  false,
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1117] text-white text-[11px] font-bold shrink-0"
+            >
+              <FileDown className="h-3.5 w-3.5 text-emerald-400" />
+              PDF
+            </button>
           </div>
           <p className="text-xs text-stone-500">
-            Elige la cantidad de equipos para ver el rol de partidos previsto
-            antes del sorteo de bolillos.
+            Elige la cantidad de equipos para ver o descargar el rol de partidos
+            previsto antes del sorteo de bolillos.
           </p>
 
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -227,47 +249,93 @@ export default function FixtureView({
 
   const { audit } = detail;
 
+  const hasRealTeams = detail.teamSlots.some(
+    (s) => s.real_name && s.real_name.trim().length > 0,
+  );
+
   return (
     <div className="space-y-4">
-      {/* Day selector */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 no-print">
-        {detail.days.map((day) => {
-          const active = !showAllDays && Number(day.day_number) === selectedDay;
-          return (
+      {/* Day selector + compact PDF download */}
+      <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {detail.days.map((day) => {
+            const active =
+              !showAllDays && Number(day.day_number) === selectedDay;
+            return (
+              <button
+                key={day.day_number}
+                onClick={() => {
+                  setShowAllDays(false);
+                  setSelectedDay(Number(day.day_number));
+                }}
+                className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                  active
+                    ? 'bg-[#0b1117] text-white shadow-sm'
+                    : 'bg-white text-stone-600 border border-stone-200/80 active:bg-stone-100'
+                }`}
+              >
+                {day.label}
+                {day.event_date ? (
+                  <span className="ml-1.5 font-normal opacity-70">
+                    {day.event_date.slice(5)}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+
+          {detail.days.length > 1 && (
             <button
-              key={day.day_number}
-              onClick={() => {
-                setShowAllDays(false);
-                setSelectedDay(Number(day.day_number));
-              }}
+              onClick={() => setShowAllDays(true)}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-                active
+                showAllDays
                   ? 'bg-[#0b1117] text-white shadow-sm'
-                  : 'bg-white text-stone-600 border border-stone-200/80 active:bg-stone-100'
+                  : 'bg-white text-stone-500 border border-stone-200/80 active:bg-stone-100'
               }`}
             >
-              {day.label}
-              {day.event_date ? (
-                <span className="ml-1.5 font-normal opacity-70">
-                  {day.event_date.slice(5)}
-                </span>
-              ) : null}
+              Todos
             </button>
-          );
-        })}
+          )}
+        </div>
 
-        {detail.days.length > 1 && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {hasRealTeams && (
+            <button
+              type="button"
+              onClick={() =>
+                exportOfficialFixtureToPdf(
+                  detail.tournament,
+                  detail.days,
+                  detail.matches,
+                  detail.teamSlots,
+                  true,
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold shadow-xs"
+              title="Descargar fixture oficial en PDF con equipos asignados"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              PDF Equipos
+            </button>
+          )}
           <button
-            onClick={() => setShowAllDays(true)}
-            className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-              showAllDays
-                ? 'bg-[#0b1117] text-white shadow-sm'
-                : 'bg-white text-stone-500 border border-stone-200/80 active:bg-stone-100'
-            }`}
+            type="button"
+            onClick={() =>
+              exportOfficialFixtureToPdf(
+                detail.tournament,
+                detail.days,
+                detail.matches,
+                detail.teamSlots,
+                false,
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-700 text-[11px] font-bold shadow-xs"
+            title="Descargar fixture en PDF en modo bolillos (sin equipos)"
           >
-            Todos
+            <FileDown className="h-3.5 w-3.5 text-emerald-600" />
+            PDF{hasRealTeams ? ' Bolillos' : ''}
           </button>
-        )}
+        </div>
       </div>
 
       {/* Matches list */}

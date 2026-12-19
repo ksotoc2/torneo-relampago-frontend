@@ -58,6 +58,9 @@ export const api = {
   createTournament: (payload: {
     name: string;
     sport: string;
+    organizerSector?: string;
+    organizerDelegateOne?: string;
+    organizerDelegateTwo?: string;
     winPoints: number;
     drawPoints: number;
     lossPoints: number;
@@ -65,6 +68,22 @@ export const api = {
     apiFetch<TournamentDetail>(
       '/tournaments',
       { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  updateTournament: (
+    id: number,
+    payload: {
+      name?: string;
+      sport?: string;
+      organizerSector?: string;
+      organizerDelegateOne?: string;
+      organizerDelegateTwo?: string;
+    },
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${id}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
       true,
     ),
 
