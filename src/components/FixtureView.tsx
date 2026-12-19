@@ -115,7 +115,7 @@ export default function FixtureView({
                   false,
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1117] text-white text-[11px] font-bold shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 text-white text-[11px] font-bold shrink-0"
             >
               <FileDown className="h-3.5 w-3.5 text-orange-400" />
               PDF
@@ -135,7 +135,7 @@ export default function FixtureView({
                   onClick={() => setSelectedLockedId(Number(opt.id))}
                   className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
                     active
-                      ? 'bg-[#0b1117] text-orange-400'
+                      ? 'bg-orange-600 text-white'
                       : 'bg-stone-100 text-stone-600'
                   }`}
                 >
@@ -270,7 +270,7 @@ export default function FixtureView({
                 }}
                 className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
                   active
-                    ? 'bg-[#0b1117] text-white shadow-sm'
+                    ? 'bg-orange-600 text-white shadow-sm'
                     : 'bg-white text-stone-600 border border-stone-200/80 active:bg-stone-100'
                 }`}
               >
@@ -289,7 +289,7 @@ export default function FixtureView({
               onClick={() => setShowAllDays(true)}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
                 showAllDays
-                  ? 'bg-[#0b1117] text-white shadow-sm'
+                  ? 'bg-orange-600 text-white shadow-sm'
                   : 'bg-white text-stone-500 border border-stone-200/80 active:bg-stone-100'
               }`}
             >

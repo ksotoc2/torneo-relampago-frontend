@@ -2,17 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   AlertCircle,
-  CalendarDays,
   CheckCircle2,
   Dices,
   ExternalLink,
   Loader2,
   LogOut,
-  Shield,
   SlidersHorizontal,
   Trash2,
-  Trophy,
-  Users,
 } from 'lucide-react';
 import AdminsView from './components/AdminsView';
 import FixtureBuilder from './components/FixtureBuilder';
@@ -59,7 +55,7 @@ export default function App() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3400);
+    setTimeout(() => setToast(null), 3200);
   }, []);
 
   useEffect(() => {
@@ -231,14 +227,13 @@ export default function App() {
   const navItems: Array<{
     id: ActiveTab;
     label: string;
-    icon: typeof CalendarDays;
     adminOnly?: boolean;
   }> = [
-    { id: 'fixture', label: 'Partidos', icon: CalendarDays },
-    { id: 'standings', label: 'Posiciones', icon: Trophy },
-    { id: 'builder', label: 'Fixture', icon: SlidersHorizontal, adminOnly: true },
-    { id: 'teams', label: 'Sorteo', icon: Users, adminOnly: true },
-    { id: 'admins', label: 'Admins', icon: Shield, adminOnly: true },
+    { id: 'fixture', label: 'Partidos' },
+    { id: 'standings', label: 'Posiciones' },
+    { id: 'builder', label: 'Fixture', adminOnly: true },
+    { id: 'teams', label: 'Sorteo', adminOnly: true },
+    { id: 'admins', label: 'Admins', adminOnly: true },
   ];
 
   const visibleNav = navItems.filter(
@@ -246,35 +241,40 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f4f5f2] flex flex-col">
-      {/* Dark Stadium Header */}
-      <header className="bg-[#0b1117] text-white sticky top-0 z-30 no-print">
-        <div className="max-w-3xl mx-auto px-4 pt-4 pb-3 space-y-3">
+    <div className="min-h-screen bg-[#fafafa] text-stone-900 flex flex-col">
+      {/* Minimalist White Header */}
+      <header className="bg-white/95 backdrop-blur border-b border-stone-200/80 sticky top-0 z-30 no-print">
+        <div className="max-w-2xl mx-auto px-4 pt-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-9 w-9 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-400 flex items-center justify-center shrink-0">
-                <Trophy className="h-4 w-4" />
-              </div>
+              <img
+                src="/logo.jpg"
+                alt="Logo del campeonato"
+                className="h-11 w-11 rounded-xl object-cover border border-stone-200/80 shrink-0"
+              />
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-400">
-                  {detail?.tournament.sport || 'Torneo Deportivo'}
-                </p>
-                <h1 className="font-display text-base sm:text-lg font-bold leading-tight truncate">
+                <h1 className="font-display text-base sm:text-lg font-bold text-stone-900 leading-tight truncate">
                   {detail?.tournament.name || 'Campeonato Relámpago'}
                 </h1>
+                {detail?.tournament.organizer_sector && (
+                  <p className="text-[11px] text-stone-400 truncate">
+                    Organiza {detail.tournament.organizer_sector}
+                  </p>
+                )}
               </div>
             </div>
 
             {authState.isAdmin && (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {detail && detail.matches.length > 0 && (
                   <button
                     onClick={() => setBolilloMode((v) => !v)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
                       bolilloMode
-                        ? 'bg-amber-400 text-[#0b1117]'
-                        : 'bg-white/10 text-stone-200'
+                        ? 'bg-orange-50 text-orange-700 border border-orange-200'
+                        : 'text-stone-500 hover:bg-stone-100'
                     }`}
+                    title="Alternar vista de bolillos"
                   >
                     <Dices className="h-3.5 w-3.5" />
                     Bolillos
@@ -283,7 +283,7 @@ export default function App() {
                 {detail && (
                   <button
                     onClick={handleDeleteTournament}
-                    className="p-1.5 rounded-lg bg-white/10 text-stone-300 active:text-red-400"
+                    className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-stone-100"
                     title="Eliminar torneo"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -291,7 +291,7 @@ export default function App() {
                 )}
                 <button
                   onClick={handleSignOut}
-                  className="p-1.5 rounded-lg bg-orange-500/20 text-orange-300 active:bg-white/20"
+                  className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -304,37 +304,31 @@ export default function App() {
             <select
               value={activeId ?? ''}
               onChange={(e) => handleSelectTournament(Number(e.target.value))}
-              className="w-full px-3 py-2 text-xs font-semibold bg-white/10 border border-white/10 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+              className="w-full px-3 py-1.5 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg text-stone-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
             >
               {tournaments.map((t) => (
-                <option key={t.id} value={t.id} className="text-slate-900">
+                <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
             </select>
           )}
 
-          <nav
-            className="grid gap-1 bg-white/8 p-1 rounded-xl"
-            style={{
-              gridTemplateColumns: `repeat(${visibleNav.length}, minmax(0, 1fr))`,
-            }}
-          >
+          {/* Clean underline tabs */}
+          <nav className="flex items-center gap-5 overflow-x-auto no-scrollbar">
             {visibleNav.map((item) => {
-              const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${
+                  className={`pb-2.5 pt-1 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
                     active
-                      ? 'bg-orange-500 text-[#0b1117] shadow-xs'
-                      : 'text-stone-300 hover:text-white'
+                      ? 'border-orange-600 text-stone-950'
+                      : 'border-transparent text-stone-400 hover:text-stone-700'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  {item.label}
                 </button>
               );
             })}
@@ -343,11 +337,11 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-3xl w-full mx-auto px-4 py-5 flex-1 space-y-4">
+      <main className="max-w-2xl w-full mx-auto px-4 py-5 flex-1 space-y-4">
         {signInWarning && (
           <div
             role="alert"
-            className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs no-print"
+            className="bg-amber-50 border border-amber-200 text-amber-900 px-3.5 py-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs no-print"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -370,12 +364,12 @@ export default function App() {
         {error && (
           <div
             role="alert"
-            className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-center justify-between text-xs"
+            className="bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 rounded-xl flex items-center justify-between text-xs"
           >
             <span>{error}</span>
             <button
               onClick={() => loadTournaments(activeId ?? undefined)}
-              className="font-bold underline shrink-0"
+              className="font-semibold underline shrink-0"
             >
               Reintentar
             </button>
@@ -395,14 +389,18 @@ export default function App() {
             onNotify={showToast}
           />
         ) : loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-stone-400 gap-2.5">
-            <Loader2 className="h-6 w-6 animate-spin text-orange-600" />
-            <p className="text-xs font-medium">Cargando campeonato...</p>
+          <div className="py-20 flex flex-col items-center justify-center text-stone-400 gap-2">
+            <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
+            <p className="text-xs">Cargando...</p>
           </div>
         ) : !detail ? (
-          <div className="bg-white rounded-2xl border border-stone-200/80 p-10 text-center space-y-3">
-            <Trophy className="h-10 w-10 text-stone-300 mx-auto" />
-            <h2 className="font-display text-base font-bold text-[#0b1117]">
+          <div className="bg-white rounded-2xl border border-stone-200/70 p-10 text-center space-y-3">
+            <img
+              src="/logo.jpg"
+              alt="Logo del campeonato"
+              className="h-16 w-16 rounded-2xl object-cover mx-auto border border-stone-200"
+            />
+            <h2 className="font-display text-base font-bold text-stone-900">
               Próximamente
             </h2>
             <p className="text-xs text-stone-500 max-w-xs mx-auto">
@@ -412,9 +410,9 @@ export default function App() {
             {authState.isAdmin && (
               <button
                 onClick={() => setActiveTab('builder')}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0b1117] text-white text-xs font-bold mt-2"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold mt-1"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-orange-400" />
+                <SlidersHorizontal className="h-3.5 w-3.5" />
                 Crear campeonato y fixtures
               </button>
             )}
@@ -440,10 +438,10 @@ export default function App() {
         )}
       </main>
 
-      {/* Discreet Footer with organizer credit and low-profile Admin login */}
-      <footer className="max-w-3xl w-full mx-auto px-4 pt-6 pb-8 text-center no-print">
-        <div className="border-t border-stone-200/70 pt-5 flex flex-col items-center gap-1.5">
-          <p className="text-[11px] font-medium text-stone-500">
+      {/* Discreet Minimalist Footer */}
+      <footer className="max-w-2xl w-full mx-auto px-4 pt-6 pb-8 text-center no-print">
+        <div className="border-t border-stone-200/70 pt-5 flex flex-col items-center gap-1">
+          <p className="text-[11px] text-stone-400">
             {detail?.tournament.name || 'Campeonato Relámpago'} ·{' '}
             {new Date().getFullYear()}
           </p>
@@ -451,38 +449,27 @@ export default function App() {
           {(detail?.tournament.organizer_sector ||
             detail?.tournament.organizer_delegate_one ||
             detail?.tournament.organizer_delegate_two) && (
-            <p className="text-[11px] text-stone-400">
+            <div className="text-[11px] text-stone-400 space-y-0.5">
               {detail.tournament.organizer_sector && (
-                <span>
-                  Organiza:{' '}
-                  <strong className="font-semibold text-stone-500">
-                    {detail.tournament.organizer_sector}
-                  </strong>
-                </span>
+                <p>Organiza: {detail.tournament.organizer_sector}</p>
               )}
-              {detail.tournament.organizer_sector &&
-                (detail.tournament.organizer_delegate_one ||
-                  detail.tournament.organizer_delegate_two) && <span> · </span>}
               {(detail.tournament.organizer_delegate_one ||
                 detail.tournament.organizer_delegate_two) && (
-                <span>
-                  Delegados:{' '}
+                <p>
                   {[
                     detail.tournament.organizer_delegate_one,
                     detail.tournament.organizer_delegate_two,
                   ]
                     .filter(Boolean)
-                    .join(' / ')}
-                </span>
+                    .join(' · ')}
+                </p>
               )}
-            </p>
+            </div>
           )}
 
           {authState.authenticated ? (
             <div className="flex items-center gap-2 text-[11px] text-stone-400 pt-1">
-              <span>
-                {authState.isAdmin ? 'Admin:' : 'Sesión:'} {authState.email}
-              </span>
+              <span>{authState.email}</span>
               <span>·</span>
               <button
                 onClick={handleSignOut}
@@ -494,7 +481,7 @@ export default function App() {
           ) : (
             <button
               onClick={handleSignIn}
-              className="text-[11px] text-stone-400/70 hover:text-stone-600 transition-colors py-1"
+              className="text-[11px] text-stone-400/70 hover:text-stone-600 transition-colors pt-1"
             >
               Acceso organización
             </button>
@@ -503,7 +490,7 @@ export default function App() {
       </footer>
 
       {toast && (
-        <div className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-[#0b1117] text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 text-xs font-semibold no-print">
+        <div className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-stone-900 text-white px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 text-xs font-medium no-print">
           <CheckCircle2 className="h-4 w-4 text-orange-400 shrink-0" />
           <span>{toast}</span>
         </div>
