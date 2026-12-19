@@ -105,25 +105,27 @@ export default function FixtureView({
               <Lock className="h-3.5 w-3.5 text-orange-600" />
               <span>Opciones de fixture fijadas para el sorteo</span>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                exportFixtureOptionToPdf(
-                  detail.tournament,
-                  activeOption,
-                  [],
-                  false,
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 text-white text-[11px] font-bold shrink-0"
-            >
-              <FileDown className="h-3.5 w-3.5 text-orange-400" />
-              PDF
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportFixtureOptionToPdf(
+                    detail.tournament,
+                    activeOption,
+                    [],
+                    false,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 text-white text-[11px] font-bold shrink-0"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                PDF
+              </button>
+            )}
           </div>
           <p className="text-xs text-stone-500">
-            Elige la cantidad de equipos para ver o descargar el rol de partidos
-            previsto antes del sorteo de bolillos.
+            Elige la cantidad de equipos para ver el rol de partidos previsto
+            antes del sorteo de bolillos.
           </p>
 
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -295,8 +297,27 @@ export default function FixtureView({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {hasRealTeams && (
+        {isAdmin && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            {hasRealTeams && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportOfficialFixtureToPdf(
+                    detail.tournament,
+                    detail.days,
+                    detail.matches,
+                    detail.teamSlots,
+                    true,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-600 text-white text-[11px] font-bold shadow-xs"
+                title="Descargar fixture oficial en PDF con equipos asignados"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                PDF Equipos
+              </button>
+            )}
             <button
               type="button"
               onClick={() =>
@@ -305,34 +326,17 @@ export default function FixtureView({
                   detail.days,
                   detail.matches,
                   detail.teamSlots,
-                  true,
+                  false,
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-600 text-white text-[11px] font-bold shadow-xs"
-              title="Descargar fixture oficial en PDF con equipos asignados"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-700 text-[11px] font-bold shadow-xs"
+              title="Descargar fixture en PDF en modo bolillos (sin equipos)"
             >
-              <FileDown className="h-3.5 w-3.5" />
-              PDF Equipos
+              <FileDown className="h-3.5 w-3.5 text-orange-600" />
+              PDF{hasRealTeams ? ' Bolillos' : ''}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() =>
-              exportOfficialFixtureToPdf(
-                detail.tournament,
-                detail.days,
-                detail.matches,
-                detail.teamSlots,
-                false,
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-700 text-[11px] font-bold shadow-xs"
-            title="Descargar fixture en PDF en modo bolillos (sin equipos)"
-          >
-            <FileDown className="h-3.5 w-3.5 text-orange-600" />
-            PDF{hasRealTeams ? ' Bolillos' : ''}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Matches list */}
