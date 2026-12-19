@@ -165,59 +165,65 @@ export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
   const MUTED: [number, number, number] = [107, 114, 128];
   const LINE: [number, number, number] = [214, 211, 209];
 
-  let y = marginTop;
+  let y = marginTop + 2;
 
-  // Sport + mode line
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(...ACCENT);
-  doc.text((tournament.sport || 'CAMPEONATO').toUpperCase(), marginX, y);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(...MUTED);
-  const modeText = hasAssignedTeams ? 'EQUIPOS ASIGNADOS' : 'MODO BOLILLOS';
-  doc.text(modeText, pageW - marginX, y, { align: 'right' });
-
-  y += 5.5;
-
-  // Tournament Name
+  // Tournament Name (no top sport/mode tags)
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14.5);
   doc.setTextColor(...INK);
   doc.text(fitText(doc, tournament.name, pageW - marginX * 2), marginX, y);
 
-  y += 4.5;
+  y += 4.6;
 
-  // Essential meta line + organizer info (only if set)
+  // Essential meta line (never duplicates team count)
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.2);
   doc.setTextColor(...MUTED);
+  const showCustomLabel =
+    fixtureLabel.trim().length > 0 && !/equipo/i.test(fixtureLabel);
   const metaParts = [
-    fixtureLabel,
+    ...(showCustomLabel ? [fixtureLabel.trim()] : []),
     `${teamCount} equipos`,
-    `${sortedDays.length} jornada(s)`,
+    `${sortedDays.length} ${sortedDays.length === 1 ? 'jornada' : 'jornadas'}`,
     `${matches.length} partidos`,
   ];
   doc.text(metaParts.join('  ·  '), marginX, y);
 
   const orgSector = (tournament.organizer_sector || '').trim();
-  const orgDelegates = [
-    (tournament.organizer_delegate_one || '').trim(),
-    (tournament.organizer_delegate_two || '').trim(),
-  ]
-    .filter(Boolean)
-    .join(' / ');
+  const orgDel1 = (tournament.organizer_delegate_one || '').trim();
+  const orgDel2 = (tournament.organizer_delegate_two || '').trim();
 
-  if (orgSector || orgDelegates) {
+  if (orgSector) {
     y += 4;
-    const orgLineParts: string[] = [];
-    if (orgSector) orgLineParts.push(`Organiza: ${orgSector}`);
-    if (orgDelegates) orgLineParts.push(`Delegados: ${orgDelegates}`);
-    doc.setFontSize(7.8);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
     doc.setTextColor(...INK);
     doc.text(
-      fitText(doc, orgLineParts.join('  ·  '), pageW - marginX * 2),
+      fitText(doc, `Organiza: ${orgSector}`, pageW - marginX * 2),
+      marginX,
+      y,
+    );
+  }
+
+  if (orgDel1) {
+    y += 3.6;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      fitText(doc, `Delegado 1: ${orgDel1}`, pageW - marginX * 2),
+      marginX,
+      y,
+    );
+  }
+
+  if (orgDel2) {
+    y += 3.6;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(...MUTED);
+    doc.text(
+      fitText(doc, `Delegado 2: ${orgDel2}`, pageW - marginX * 2),
       marginX,
       y,
     );
@@ -234,14 +240,26 @@ export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
   const sortedSlots = [...teamSlots].sort(
     (a, b) => Number(a.slot_number) - Number(b.slot_number),
   );
-  let rosterReserveH = 0;
-  const rosterCols = useLandscape ? 3 : 2;
+  const rosterCols = useLandscape ? 4 : sortedSlots.length > 8 ? 3 : 2;
   const rosterRows = hasAssignedTeams
     ? Math.ceil(sortedSlots.length / rosterCols)
     : 0;
-  const rosterRowH = rosterRows > 6 ? 3.8 : 4.6;
+  const maxLinesPerSlot = hasAssignedTeams
+    ? Math.max(
+        1,
+        ...sortedSlots.map(
+          (s) =>
+            1 +
+            (s.delegate_one?.trim() ? 1 : 0) +
+            (s.delegate_two?.trim() ? 1 : 0),
+        ),
+      )
+    : 0;
+  const rosterLineH = rosterRows > 4 ? 2.9 : 3.3;
+  const rosterBlockH = maxLinesPerSlot * rosterLineH + 1.4;
+  let rosterReserveH = 0;
   if (hasAssignedTeams && sortedSlots.length > 0) {
-    rosterReserveH = 7.5 + rosterRows * rosterRowH;
+    rosterReserveH = 7.5 + rosterRows * rosterBlockH;
   }
 
   const footerY = pageH - marginBottom + 2;
@@ -373,25 +391,38 @@ export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
 
     const rGap = 5;
     const rColW = (pageW - marginX * 2 - rGap * (rosterCols - 1)) / rosterCols;
-    const rFont = Math.min(7.5, Math.max(5.5, rosterRowH * 1.5));
+    const rFont = Math.min(7.3, Math.max(5.4, rosterLineH * 2.1));
 
     sortedSlots.forEach((slot, index) => {
       const col = index % rosterCols;
       const row = Math.floor(index / rosterCols);
       const rx = marginX + col * (rColW + rGap);
-      const itemY = ry + row * rosterRowH;
+      let itemY = ry + row * rosterBlockH;
 
       const teamName = slot.real_name?.trim() || slot.placeholder_name;
-      const delegates = [slot.delegate_one?.trim(), slot.delegate_two?.trim()]
-        .filter(Boolean)
-        .join(' / ');
+      const del1 = slot.delegate_one?.trim();
+      const del2 = slot.delegate_two?.trim();
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(rFont);
       doc.setTextColor(...INK);
-      const prefix = `#${slot.slot_number} ${teamName}`;
-      const lineText = delegates ? `${prefix} (${delegates})` : prefix;
-      doc.text(fitText(doc, lineText, rColW), rx, itemY);
+      doc.text(fitText(doc, `#${slot.slot_number} ${teamName}`, rColW), rx, itemY);
+
+      if (del1) {
+        itemY += rosterLineH;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(Math.max(5.2, rFont - 0.5));
+        doc.setTextColor(...MUTED);
+        doc.text(fitText(doc, `Del. 1: ${del1}`, rColW), rx, itemY);
+      }
+
+      if (del2) {
+        itemY += rosterLineH;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(Math.max(5.2, rFont - 0.5));
+        doc.setTextColor(...MUTED);
+        doc.text(fitText(doc, `Del. 2: ${del2}`, rColW), rx, itemY);
+      }
     });
   }
 
