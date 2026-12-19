@@ -163,29 +163,26 @@ export default function FixtureView({
                   </span>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100 overflow-hidden">
+                <div className="bg-white rounded-xl border border-stone-200/70 divide-y divide-stone-100 overflow-hidden">
                   {dayMatches.map((m) => (
                     <div
                       key={m.globalOrder}
-                      className="px-4 py-3.5 flex items-center gap-3"
+                      className="px-3.5 py-3 flex items-center gap-3"
                     >
-                      <div className="w-12 shrink-0 text-center">
-                        <p className="font-display text-sm font-bold text-[#0b1117] tabular-nums">
-                          {m.scheduledTime}
-                        </p>
-                      </div>
-                      <div className="w-px h-8 bg-stone-100 shrink-0" />
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <p className="text-sm font-semibold text-[#0b1117]">
-                          Equipo {m.homeSlot}
-                        </p>
-                        <p className="text-sm font-semibold text-[#0b1117]">
-                          Equipo {m.awaySlot}
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-300">
-                        vs
+                      <span className="font-display text-xs sm:text-sm font-bold text-stone-800 tabular-nums w-11 shrink-0">
+                        {m.scheduledTime}
                       </span>
+                      <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                        <span className="text-xs sm:text-sm font-semibold text-stone-900 text-right truncate">
+                          Equipo {m.homeSlot}
+                        </span>
+                        <span className="text-[11px] font-bold uppercase text-orange-600 px-1.5">
+                          vs
+                        </span>
+                        <span className="text-xs sm:text-sm font-semibold text-stone-900 text-left truncate">
+                          Equipo {m.awaySlot}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -356,7 +353,7 @@ export default function FixtureView({
                 </span>
               </div>
 
-              <div className="bg-white rounded-2xl border border-stone-200/80 divide-y divide-stone-100 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="bg-white rounded-xl border border-stone-200/70 divide-y divide-stone-100 overflow-hidden">
                 {dayMatches.map((m) => {
                   const isFirst = Number(m.order_in_day) === 1;
                   const isPlayed =
@@ -371,64 +368,58 @@ export default function FixtureView({
                   return (
                     <div
                       key={m.id}
-                      className="px-3.5 sm:px-5 py-3.5 flex items-center gap-3"
+                      className="px-3.5 sm:px-4 py-3 space-y-1"
                     >
-                      <div className="w-12 sm:w-14 shrink-0 text-center">
-                        <p className="font-display text-sm font-bold text-[#0b1117] tabular-nums">
-                          {m.scheduled_time}
-                        </p>
-                        {isAdmin && isFirst && (
-                          <span
-                            title="Primer partido del día"
-                            className="inline-flex items-center justify-center text-amber-500 mt-0.5"
-                          >
-                            <Sunrise className="h-3.5 w-3.5" />
+                      <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="w-11 sm:w-12 shrink-0 flex items-center gap-1">
+                          <span className="font-display text-xs sm:text-sm font-bold text-stone-800 tabular-nums">
+                            {m.scheduled_time}
                           </span>
-                        )}
-                      </div>
+                          {isAdmin && isFirst && (
+                            <span title="Primer partido del día">
+                              <Sunrise className="h-3 w-3 text-amber-500" />
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="w-px h-9 bg-stone-100 shrink-0" />
-
-                      <div className="flex-1 min-w-0 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                          <div className="flex items-center justify-end gap-1.5 min-w-0">
                             <span
-                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              className={`text-xs sm:text-sm text-right truncate ${
+                                homeWon
+                                  ? 'font-bold text-stone-950'
+                                  : isPlayed
+                                    ? 'font-normal text-stone-500'
+                                    : 'font-semibold text-stone-900'
+                              }`}
+                            >
+                              {getTeamLabel(Number(m.home_slot))}
+                            </span>
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
                               style={{
                                 backgroundColor: getTeamColor(
                                   Number(m.home_slot),
                                 ),
                               }}
                             />
-                            <span
-                              className={`text-sm truncate ${
-                                homeWon
-                                  ? 'font-extrabold text-[#0b1117]'
-                                  : isPlayed
-                                    ? 'font-medium text-stone-500'
-                                    : 'font-semibold text-[#0b1117]'
-                              }`}
-                            >
-                              {getTeamLabel(Number(m.home_slot))}
-                            </span>
                           </div>
-                          {isPlayed && (
-                            <span
-                              className={`font-display text-sm tabular-nums ${
-                                homeWon
-                                  ? 'font-bold text-orange-600'
-                                  : 'font-semibold text-stone-400'
-                              }`}
-                            >
-                              {m.home_score}
-                            </span>
-                          )}
-                        </div>
 
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className={`px-2 py-0.5 rounded-md font-display text-xs sm:text-sm font-bold text-center tabular-nums shrink-0 ${
+                              isPlayed
+                                ? 'bg-orange-50 text-orange-700 min-w-[48px]'
+                                : 'text-orange-600 uppercase text-[11px]'
+                            }`}
+                          >
+                            {isPlayed
+                              ? `${m.home_score} - ${m.away_score}`
+                              : 'vs'}
+                          </div>
+
+                          <div className="flex items-center justify-start gap-1.5 min-w-0">
                             <span
-                              className="h-2.5 w-2.5 rounded-full shrink-0"
+                              className="h-2 w-2 rounded-full shrink-0"
                               style={{
                                 backgroundColor: getTeamColor(
                                   Number(m.away_slot),
@@ -436,50 +427,35 @@ export default function FixtureView({
                               }}
                             />
                             <span
-                              className={`text-sm truncate ${
+                              className={`text-xs sm:text-sm text-left truncate ${
                                 awayWon
-                                  ? 'font-extrabold text-[#0b1117]'
+                                  ? 'font-bold text-stone-950'
                                   : isPlayed
-                                    ? 'font-medium text-stone-500'
-                                    : 'font-semibold text-[#0b1117]'
+                                    ? 'font-normal text-stone-500'
+                                    : 'font-semibold text-stone-900'
                               }`}
                             >
                               {getTeamLabel(Number(m.away_slot))}
                             </span>
                           </div>
-                          {isPlayed && (
-                            <span
-                              className={`font-display text-sm tabular-nums ${
-                                awayWon
-                                  ? 'font-bold text-orange-600'
-                                  : 'font-semibold text-stone-400'
-                              }`}
-                            >
-                              {m.away_score}
-                            </span>
-                          )}
                         </div>
 
-                        {m.notes && (
-                          <p className="text-[11px] text-stone-400 truncate">
-                            {m.notes}
-                          </p>
+                        {isAdmin && (
+                          <button
+                            onClick={() => openScoreModal(m)}
+                            className="shrink-0 p-1.5 rounded-lg text-stone-400 hover:text-orange-600 hover:bg-orange-50 transition-colors no-print"
+                            title="Editar marcador"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
                         )}
                       </div>
 
-                      {isAdmin ? (
-                        <button
-                          onClick={() => openScoreModal(m)}
-                          className="shrink-0 p-2.5 rounded-xl bg-stone-100 text-stone-700 active:bg-orange-100 active:text-orange-800 transition-colors no-print"
-                          title="Editar marcador"
-                        >
-                          <Edit3 className="h-4 w-4" />
-                        </button>
-                      ) : !isPlayed ? (
-                        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-stone-300">
-                          vs
-                        </span>
-                      ) : null}
+                      {m.notes && (
+                        <p className="text-[11px] text-stone-400 pl-14 truncate">
+                          {m.notes}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
