@@ -480,7 +480,7 @@ export default function FixtureBuilder({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <div className="p-2 rounded-xl bg-orange-50 text-orange-600">
                 <FolderPlus className="h-4 w-4" />
               </div>
               <div>
@@ -519,7 +519,7 @@ export default function FixtureBuilder({
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
             <div>
@@ -530,7 +530,7 @@ export default function FixtureBuilder({
                 type="text"
                 value={newSport}
                 onChange={(e) => setNewSport(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
           </div>
@@ -550,7 +550,7 @@ export default function FixtureBuilder({
                 value={organizerSector}
                 onChange={(e) => setOrganizerSector(e.target.value)}
                 placeholder="Ej. Sector Norte / Equipo Los Tigres"
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -564,7 +564,7 @@ export default function FixtureBuilder({
                   value={organizerDelegateOne}
                   onChange={(e) => setOrganizerDelegateOne(e.target.value)}
                   placeholder="Nombre completo"
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
               <div>
@@ -577,7 +577,7 @@ export default function FixtureBuilder({
                   value={organizerDelegateTwo}
                   onChange={(e) => setOrganizerDelegateTwo(e.target.value)}
                   placeholder="Nombre completo"
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
             </div>
@@ -638,7 +638,7 @@ export default function FixtureBuilder({
             {creatingTournament ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Save className="h-4 w-4 text-emerald-400" />
+              <Save className="h-4 w-4 text-orange-400" />
             )}
             {editingTournamentInfo ? 'Guardar cambios' : 'Crear campeonato'}
           </button>
@@ -675,7 +675,7 @@ export default function FixtureBuilder({
             <button
               type="button"
               onClick={openCreateTournament}
-              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg"
+              className="inline-flex items-center gap-1 text-xs font-bold text-orange-700 bg-orange-50 px-2.5 py-1.5 rounded-lg"
             >
               <Plus className="h-3.5 w-3.5" />
               Nuevo
@@ -718,7 +718,7 @@ export default function FixtureBuilder({
                     key={opt.id}
                     className={`bg-white rounded-2xl border p-4 space-y-3 transition-all ${
                       opt.is_selected
-                        ? 'border-emerald-500 ring-1 ring-emerald-500/30'
+                        ? 'border-orange-500 ring-1 ring-orange-500/30'
                         : opt.is_locked
                           ? 'border-stone-300'
                           : 'border-stone-200/80'
@@ -731,13 +731,13 @@ export default function FixtureBuilder({
                             {opt.label}
                           </h3>
                           {opt.is_selected ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-[#0b1117]">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-500 text-[#0b1117]">
                               <Check className="h-3 w-3" />
                               Oficial en uso
                             </span>
                           ) : opt.is_locked ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0b1117] text-white">
-                              <Lock className="h-3 w-3 text-emerald-400" />
+                              <Lock className="h-3 w-3 text-orange-400" />
                               Fijado (Inmutable)
                             </span>
                           ) : (
@@ -766,7 +766,7 @@ export default function FixtureBuilder({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0b1117] text-white text-xs font-bold"
                           title="Descargar PDF en modo bolillos"
                         >
-                          <FileDown className="h-3.5 w-3.5 text-emerald-400" />
+                          <FileDown className="h-3.5 w-3.5 text-orange-400" />
                           PDF{hasAssignedForSelected ? ' Bolillos' : ''}
                         </button>
 
@@ -781,7 +781,7 @@ export default function FixtureBuilder({
                                 true,
                               )
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold"
                             title="Descargar PDF con equipos asignados"
                           >
                             <FileDown className="h-3.5 w-3.5" />
@@ -810,10 +810,10 @@ export default function FixtureBuilder({
 
                     {/* Audit chips */}
                     <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                      <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
                         Aperturas rep.: {opt.audit_data?.firstOfDayViolations ?? 0}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                      <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
                         Seguidos: {opt.audit_data?.consecutiveViolations ?? 0}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
@@ -839,7 +839,7 @@ export default function FixtureBuilder({
                             disabled={isBusyThis}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b1117] active:bg-stone-800 text-xs font-bold text-white"
                           >
-                            <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                            <Lock className="h-3.5 w-3.5 text-orange-400" />
                             Fijar fixture
                           </button>
                           <button
@@ -859,7 +859,7 @@ export default function FixtureBuilder({
                           type="button"
                           onClick={() => handleSelectOption(opt)}
                           disabled={isBusyThis}
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold shadow-xs"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 active:bg-orange-700 text-white text-xs font-bold shadow-xs"
                         >
                           {isBusyThis ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -885,7 +885,7 @@ export default function FixtureBuilder({
                             >
                               <div className="px-3 py-2 bg-[#0b1117] text-white text-[11px] font-bold flex justify-between">
                                 <span>{day.label}</span>
-                                <span className="text-emerald-400">
+                                <span className="text-orange-400">
                                   {day.startTime}–{day.endTime}
                                 </span>
                               </div>
@@ -957,7 +957,7 @@ export default function FixtureBuilder({
               value={optionLabel}
               onChange={(e) => setOptionLabel(e.target.value)}
               placeholder={`Fixture ${teamCount} equipos (${daysCount} días)`}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
           </div>
 
@@ -968,7 +968,7 @@ export default function FixtureBuilder({
                 <label className="text-xs font-bold uppercase tracking-wide text-stone-600">
                   Cantidad de equipos
                 </label>
-                <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                <span className="text-xs font-semibold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-full">
                   {totalExpectedMatches} partidos
                 </span>
               </div>
@@ -989,7 +989,7 @@ export default function FixtureBuilder({
                   value={teamCountInput}
                   onChange={(e) => handleTeamTextChange(e.target.value)}
                   onBlur={handleTeamBlur}
-                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <button
                   type="button"
@@ -1009,7 +1009,7 @@ export default function FixtureBuilder({
                     onClick={() => applyTeamAndDays(n, daysCount)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                       teamCount === n
-                        ? 'bg-[#0b1117] text-emerald-400'
+                        ? 'bg-[#0b1117] text-orange-400'
                         : 'bg-white border border-stone-200 text-stone-700'
                     }`}
                   >
@@ -1043,7 +1043,7 @@ export default function FixtureBuilder({
                   value={daysCountInput}
                   onChange={(e) => handleDaysTextChange(e.target.value)}
                   onBlur={handleDaysBlur}
-                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <button
                   type="button"
@@ -1063,7 +1063,7 @@ export default function FixtureBuilder({
                     onClick={() => applyTeamAndDays(teamCount, d)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                       daysCount === d
-                        ? 'bg-[#0b1117] text-emerald-400'
+                        ? 'bg-[#0b1117] text-orange-400'
                         : 'bg-white border border-stone-200 text-stone-700'
                     }`}
                   >
@@ -1084,7 +1084,7 @@ export default function FixtureBuilder({
                 </strong>{' '}
                 · Configurados:{' '}
                 <strong
-                  className={isSumValid ? 'text-emerald-600' : 'text-red-600'}
+                  className={isSumValid ? 'text-orange-600' : 'text-red-600'}
                 >
                   {currentSum}
                 </strong>
@@ -1255,7 +1255,7 @@ export default function FixtureBuilder({
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Dices className="h-4 w-4 text-emerald-400" />
+                <Dices className="h-4 w-4 text-orange-400" />
               )}
               {preview ? 'Mezclar otro orden' : 'Mezclar bolillos'}
             </button>
@@ -1264,7 +1264,7 @@ export default function FixtureBuilder({
               type="button"
               onClick={handleSaveOption}
               disabled={savingOption || !isSumValid || !preview}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-sm font-bold shadow-xs disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-orange-600 active:bg-orange-700 text-white text-sm font-bold shadow-xs disabled:opacity-50"
             >
               {savingOption ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1285,10 +1285,10 @@ export default function FixtureBuilder({
                   Mezcla actual ({teamCount} equipos)
                 </h3>
                 <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                  <span className="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700">
                     Aperturas rep.: {preview.audit.firstOfDayViolations}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                  <span className="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700">
                     Seguidos: {preview.audit.consecutiveViolations}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700">
@@ -1309,7 +1309,7 @@ export default function FixtureBuilder({
                     >
                       <div className="px-3.5 py-2 bg-[#0b1117] text-white text-xs font-bold flex justify-between">
                         <span>{day.label}</span>
-                        <span className="text-emerald-400">
+                        <span className="text-orange-400">
                           {day.startTime}–{day.endTime}
                         </span>
                       </div>

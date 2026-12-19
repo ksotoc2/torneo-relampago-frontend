@@ -75,7 +75,7 @@ export default function AdminsView({
     <div className="max-w-3xl mx-auto space-y-6">
       <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
+          <div className="p-2.5 rounded-xl bg-orange-50 text-orange-600">
             <Shield className="h-5 w-5" />
           </div>
           <div>
@@ -99,7 +99,7 @@ export default function AdminsView({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="correo@gmail.com"
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
           <input
             type="text"
@@ -107,12 +107,12 @@ export default function AdminsView({
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="Nombre (opcional)"
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -131,7 +131,7 @@ export default function AdminsView({
 
         {loading ? (
           <div className="py-8 flex justify-center">
-            <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
+            <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
           </div>
         ) : (
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
@@ -147,7 +147,7 @@ export default function AdminsView({
                     <p className="text-sm font-semibold text-slate-900">
                       {a.email}{' '}
                       {isSelf && (
-                        <span className="ml-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        <span className="ml-1.5 text-[11px] px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
                           Tú
                         </span>
                       )}

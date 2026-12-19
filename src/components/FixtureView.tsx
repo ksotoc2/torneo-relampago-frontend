@@ -102,7 +102,7 @@ export default function FixtureView({
         <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#0b1117]">
-              <Lock className="h-3.5 w-3.5 text-emerald-600" />
+              <Lock className="h-3.5 w-3.5 text-orange-600" />
               <span>Opciones de fixture fijadas para el sorteo</span>
             </div>
             <button
@@ -117,7 +117,7 @@ export default function FixtureView({
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1117] text-white text-[11px] font-bold shrink-0"
             >
-              <FileDown className="h-3.5 w-3.5 text-emerald-400" />
+              <FileDown className="h-3.5 w-3.5 text-orange-400" />
               PDF
             </button>
           </div>
@@ -135,7 +135,7 @@ export default function FixtureView({
                   onClick={() => setSelectedLockedId(Number(opt.id))}
                   className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
                     active
-                      ? 'bg-[#0b1117] text-emerald-400'
+                      ? 'bg-[#0b1117] text-orange-400'
                       : 'bg-stone-100 text-stone-600'
                   }`}
                 >
@@ -209,7 +209,7 @@ export default function FixtureView({
   };
 
   const getTeamColor = (slotNumber: number) => {
-    return slotMap.get(slotNumber)?.color || '#10b981';
+    return slotMap.get(slotNumber)?.color || '#f97316';
   };
 
   const openScoreModal = (m: MatchRecord) => {
@@ -311,7 +311,7 @@ export default function FixtureView({
                   true,
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-600 text-white text-[11px] font-bold shadow-xs"
               title="Descargar fixture oficial en PDF con equipos asignados"
             >
               <FileDown className="h-3.5 w-3.5" />
@@ -332,7 +332,7 @@ export default function FixtureView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 text-stone-700 text-[11px] font-bold shadow-xs"
             title="Descargar fixture en PDF en modo bolillos (sin equipos)"
           >
-            <FileDown className="h-3.5 w-3.5 text-emerald-600" />
+            <FileDown className="h-3.5 w-3.5 text-orange-600" />
             PDF{hasRealTeams ? ' Bolillos' : ''}
           </button>
         </div>
@@ -416,7 +416,7 @@ export default function FixtureView({
                             <span
                               className={`font-display text-sm tabular-nums ${
                                 homeWon
-                                  ? 'font-bold text-emerald-600'
+                                  ? 'font-bold text-orange-600'
                                   : 'font-semibold text-stone-400'
                               }`}
                             >
@@ -451,7 +451,7 @@ export default function FixtureView({
                             <span
                               className={`font-display text-sm tabular-nums ${
                                 awayWon
-                                  ? 'font-bold text-emerald-600'
+                                  ? 'font-bold text-orange-600'
                                   : 'font-semibold text-stone-400'
                               }`}
                             >
@@ -470,7 +470,7 @@ export default function FixtureView({
                       {isAdmin ? (
                         <button
                           onClick={() => openScoreModal(m)}
-                          className="shrink-0 p-2.5 rounded-xl bg-stone-100 text-stone-700 active:bg-emerald-100 active:text-emerald-800 transition-colors no-print"
+                          className="shrink-0 p-2.5 rounded-xl bg-stone-100 text-stone-700 active:bg-orange-100 active:text-orange-800 transition-colors no-print"
                           title="Editar marcador"
                         >
                           <Edit3 className="h-4 w-4" />
@@ -494,7 +494,7 @@ export default function FixtureView({
         <section className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3 no-print">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <ShieldCheck className="h-4 w-4 text-orange-600" />
               <span className="text-xs font-bold text-stone-800">
                 Auditoría de restricciones (Admin)
               </span>
@@ -512,7 +512,7 @@ export default function FixtureView({
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full ${
                 audit.firstOfDayViolations === 0
-                  ? 'bg-emerald-50 text-emerald-700'
+                  ? 'bg-orange-50 text-orange-700'
                   : 'bg-amber-50 text-amber-700'
               }`}
             >
@@ -530,7 +530,7 @@ export default function FixtureView({
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full ${
                 audit.consecutiveViolations === 0
-                  ? 'bg-emerald-50 text-emerald-700'
+                  ? 'bg-orange-50 text-orange-700'
                   : 'bg-red-50 text-red-700'
               }`}
             >
@@ -593,7 +593,7 @@ export default function FixtureView({
                         <span
                           className={
                             t.consecutiveViolations === 0
-                              ? 'text-emerald-600'
+                              ? 'text-orange-600'
                               : 'text-red-600'
                           }
                         >
@@ -665,7 +665,7 @@ export default function FixtureView({
                         setHomeScore(e.target.value.replace(/\D/g, '').slice(0, 3))
                       }
                       placeholder="0"
-                      className="w-full h-11 text-center font-display text-xl font-bold border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full h-11 text-center font-display text-xl font-bold border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                     <button
                       type="button"
@@ -697,7 +697,7 @@ export default function FixtureView({
                         setAwayScore(e.target.value.replace(/\D/g, '').slice(0, 3))
                       }
                       placeholder="0"
-                      className="w-full h-11 text-center font-display text-xl font-bold border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full h-11 text-center font-display text-xl font-bold border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                     <button
                       type="button"
@@ -720,7 +720,7 @@ export default function FixtureView({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Cancha, penales, W.O..."
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 

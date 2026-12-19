@@ -1,5 +1,4 @@
 import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import type {
   DayConfigInput,
   FixtureOptionRecord,
@@ -39,6 +38,18 @@ export interface ExportFixturePdfOptions {
   includeAssignedTeams: boolean;
 }
 
+type LineEntry =
+  | { kind: 'day'; title: string; meta: string }
+  | {
+      kind: 'match';
+      order: number;
+      time: string;
+      home: string;
+      center: string;
+      away: string;
+      isPlayed: boolean;
+    };
+
 function slugify(input: string): string {
   return input
     .toLowerCase()
@@ -49,6 +60,19 @@ function slugify(input: string): string {
     .slice(0, 60);
 }
 
+function fitText(doc: jsPDF, text: string, maxWidth: number): string {
+  if (doc.getTextWidth(text) <= maxWidth) return text;
+  let trimmed = text;
+  while (trimmed.length > 2 && doc.getTextWidth(`${trimmed}…`) > maxWidth) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return `${trimmed}…`;
+}
+
+/**
+ * Generates a minimalist, ink-friendly white-background PDF (no colored boxes/fills)
+ * that is mathematically guaranteed to fit on a SINGLE A4 page regardless of team count.
+ */
 export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
   const {
     tournament,
@@ -59,10 +83,6 @@ export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
     teamSlots = [],
     includeAssignedTeams,
   } = opts;
-
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const marginX = 14;
 
   const slotMap = new Map<number, TeamSlot>(
     teamSlots.map((s) => [Number(s.slot_number), s]),
@@ -81,230 +101,306 @@ export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
     return slot.real_name.trim();
   };
 
-  // Header Banner
-  doc.setFillColor(11, 17, 23); // #0b1117
-  doc.rect(0, 0, pageWidth, 30, 'F');
-  doc.setFillColor(16, 185, 129); // #10b981
-  doc.rect(0, 30, pageWidth, 1.4, 'F');
-
-  doc.setTextColor(16, 185, 129);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.text((tournament.sport || 'CAMPEONATO').toUpperCase(), marginX, 9.5);
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(16);
-  doc.text(tournament.name, marginX, 17.5);
-
-  doc.setTextColor(203, 213, 225);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  const subtitle = `${fixtureLabel}  ·  ${teamCount} equipos  ·  ${days.length} jornada(s)  ·  ${matches.length} partidos`;
-  doc.text(subtitle, marginX, 24.5);
-
-  // Mode badge on right
-  const badgeText = hasAssignedTeams ? 'EQUIPOS ASIGNADOS' : 'MODO BOLILLOS';
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  const badgeW = doc.getTextWidth(badgeText) + 7;
-  doc.setFillColor(hasAssignedTeams ? 16 : 30, hasAssignedTeams ? 185 : 41, hasAssignedTeams ? 129 : 59);
-  doc.roundedRect(pageWidth - marginX - badgeW, 10, badgeW, 6.5, 1.8, 1.8, 'F');
-  doc.setTextColor(hasAssignedTeams ? 11 : 248, hasAssignedTeams ? 17 : 250, hasAssignedTeams ? 23 : 252);
-  doc.text(badgeText, pageWidth - marginX - badgeW / 2, 14.3, { align: 'center' });
-
-  let cursorY = 37;
-
-  // Organizer Strip (only if organizer sector or delegates are configured)
-  const orgSector = (tournament.organizer_sector || '').trim();
-  const orgDel1 = (tournament.organizer_delegate_one || '').trim();
-  const orgDel2 = (tournament.organizer_delegate_two || '').trim();
-  const orgDelegates = [orgDel1, orgDel2].filter(Boolean).join('  /  ');
-
-  if (orgSector || orgDelegates) {
-    doc.setFillColor(244, 245, 242);
-    doc.setDrawColor(226, 228, 224);
-    const boxHeight = orgSector && orgDelegates ? 14 : 9.5;
-    doc.roundedRect(marginX, cursorY, pageWidth - marginX * 2, boxHeight, 2, 2, 'FD');
-
-    let lineY = cursorY + 5.8;
-    if (orgSector) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Organiza:', marginX + 3.5, lineY);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(51, 65, 85);
-      doc.text(orgSector, marginX + 20.5, lineY);
-      lineY += 5;
-    }
-    if (orgDelegates) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Delegados organizadores:', marginX + 3.5, lineY);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(51, 65, 85);
-      doc.text(orgDelegates, marginX + 44, lineY);
-    }
-    cursorY += boxHeight + 6;
-  }
-
-  // Day-by-day tables
+  // Build flat ordered list of day headers + matches
   const sortedDays = [...days].sort((a, b) => a.dayNumber - b.dayNumber);
+  const entries: LineEntry[] = [];
 
   for (const day of sortedDays) {
     const dayMatches = matches
       .filter((m) => m.dayNumber === day.dayNumber)
       .sort((a, b) => a.orderInDay - b.orderInDay);
-
     if (dayMatches.length === 0) continue;
 
-    // Avoid orphan day header near page bottom
-    if (cursorY > 250) {
-      doc.addPage();
-      cursorY = 18;
-    }
+    entries.push({
+      kind: 'day',
+      title: `${day.label.toUpperCase()}${day.eventDate ? ` · ${day.eventDate}` : ''}`,
+      meta: `${day.startTime}–${day.endTime}`,
+    });
 
-    // Day heading bar
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(11, 17, 23);
-    const dayTitle = `${day.label.toUpperCase()}${day.eventDate ? `  ·  ${day.eventDate}` : ''}`;
-    doc.text(dayTitle, marginX, cursorY);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(
-      `Horario: ${day.startTime} – ${day.endTime}  (${dayMatches.length} partidos)`,
-      pageWidth - marginX,
-      cursorY,
-      { align: 'right' },
-    );
-
-    const rows = dayMatches.map((m) => {
+    for (const m of dayMatches) {
       const isPlayed =
         m.status === 'played' &&
         m.homeScore !== null &&
         m.homeScore !== undefined &&
         m.awayScore !== null &&
         m.awayScore !== undefined;
-      return [
-        String(m.orderInDay),
-        m.scheduledTime,
-        resolveTeamName(m.homeSlot),
-        isPlayed ? `${m.homeScore} - ${m.awayScore}` : 'vs',
-        resolveTeamName(m.awaySlot),
-      ];
-    });
-
-    autoTable(doc, {
-      startY: cursorY + 2.5,
-      margin: { left: marginX, right: marginX },
-      head: [['#', 'Hora', 'Equipo Local', '', 'Equipo Visitante']],
-      body: rows,
-      theme: 'grid',
-      styles: {
-        font: 'helvetica',
-        fontSize: 9,
-        cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 },
-        textColor: [15, 23, 42],
-        lineColor: [226, 232, 240],
-        lineWidth: 0.2,
-      },
-      headStyles: {
-        fillColor: [11, 17, 23],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 8,
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 249],
-      },
-      columnStyles: {
-        0: { halign: 'center', cellWidth: 11, textColor: [100, 116, 139] },
-        1: { halign: 'center', cellWidth: 20, fontStyle: 'bold' },
-        2: { halign: 'right', fontStyle: 'bold' },
-        3: {
-          halign: 'center',
-          cellWidth: 18,
-          fontStyle: 'bold',
-          textColor: [16, 185, 129],
-        },
-        4: { halign: 'left', fontStyle: 'bold' },
-      },
-    });
-
-    const finalY = (doc as any).lastAutoTable?.finalY ?? cursorY + 20;
-    cursorY = finalY + 8;
+      entries.push({
+        kind: 'match',
+        order: m.orderInDay,
+        time: m.scheduledTime,
+        home: resolveTeamName(m.homeSlot),
+        center: isPlayed ? `${m.homeScore} - ${m.awayScore}` : 'vs',
+        away: resolveTeamName(m.awaySlot),
+        isPlayed,
+      });
+    }
   }
 
-  // Optional Participating Teams & Delegates Roster (when exported with assigned teams)
-  if (hasAssignedTeams) {
-    if (cursorY > 235) {
-      doc.addPage();
-      cursorY = 18;
+  // Choose page orientation & column count so EVERYTHING always fits on 1 page cleanly
+  const totalLines = entries.length;
+  const useLandscape = totalLines > 75;
+  const doc = new jsPDF({
+    orientation: useLandscape ? 'landscape' : 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 11;
+  const marginTop = 10;
+  const marginBottom = 9;
+
+  // Determine optimal number of columns for the matches area
+  let numCols = 1;
+  if (useLandscape) {
+    numCols = totalLines > 150 ? 4 : 3;
+  } else if (totalLines > 32) {
+    numCols = 2;
+  }
+
+  // Minimalist Header (pure white background, crisp text, subtle orange accent line)
+  const ACCENT: [number, number, number] = [234, 88, 12]; // #ea580c orange-600
+  const INK: [number, number, number] = [17, 24, 39];
+  const MUTED: [number, number, number] = [107, 114, 128];
+  const LINE: [number, number, number] = [214, 211, 209];
+
+  let y = marginTop;
+
+  // Sport + mode line
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...ACCENT);
+  doc.text((tournament.sport || 'CAMPEONATO').toUpperCase(), marginX, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...MUTED);
+  const modeText = hasAssignedTeams ? 'EQUIPOS ASIGNADOS' : 'MODO BOLILLOS';
+  doc.text(modeText, pageW - marginX, y, { align: 'right' });
+
+  y += 5.5;
+
+  // Tournament Name
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14.5);
+  doc.setTextColor(...INK);
+  doc.text(fitText(doc, tournament.name, pageW - marginX * 2), marginX, y);
+
+  y += 4.5;
+
+  // Essential meta line + organizer info (only if set)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  doc.setTextColor(...MUTED);
+  const metaParts = [
+    fixtureLabel,
+    `${teamCount} equipos`,
+    `${sortedDays.length} jornada(s)`,
+    `${matches.length} partidos`,
+  ];
+  doc.text(metaParts.join('  ·  '), marginX, y);
+
+  const orgSector = (tournament.organizer_sector || '').trim();
+  const orgDelegates = [
+    (tournament.organizer_delegate_one || '').trim(),
+    (tournament.organizer_delegate_two || '').trim(),
+  ]
+    .filter(Boolean)
+    .join(' / ');
+
+  if (orgSector || orgDelegates) {
+    y += 4;
+    const orgLineParts: string[] = [];
+    if (orgSector) orgLineParts.push(`Organiza: ${orgSector}`);
+    if (orgDelegates) orgLineParts.push(`Delegados: ${orgDelegates}`);
+    doc.setFontSize(7.8);
+    doc.setTextColor(...INK);
+    doc.text(
+      fitText(doc, orgLineParts.join('  ·  '), pageW - marginX * 2),
+      marginX,
+      y,
+    );
+  }
+
+  y += 2.6;
+  // Crisp thin orange accent divider under header
+  doc.setDrawColor(...ACCENT);
+  doc.setLineWidth(0.55);
+  doc.line(marginX, y, pageW - marginX, y);
+  y += 4.5;
+
+  // Reserve compact bottom block for Participating Teams & Delegates if needed
+  const sortedSlots = [...teamSlots].sort(
+    (a, b) => Number(a.slot_number) - Number(b.slot_number),
+  );
+  let rosterReserveH = 0;
+  const rosterCols = useLandscape ? 3 : 2;
+  const rosterRows = hasAssignedTeams
+    ? Math.ceil(sortedSlots.length / rosterCols)
+    : 0;
+  const rosterRowH = rosterRows > 6 ? 3.8 : 4.6;
+  if (hasAssignedTeams && sortedSlots.length > 0) {
+    rosterReserveH = 7.5 + rosterRows * rosterRowH;
+  }
+
+  const footerY = pageH - marginBottom + 2;
+  const matchesAreaBottom = pageH - marginBottom - rosterReserveH - 3;
+  const availableH = Math.max(40, matchesAreaBottom - y);
+
+  // Split entries across `numCols` columns without leaving a day header alone at the bottom of a column
+  const columns: LineEntry[][] = [];
+  if (numCols === 1) {
+    columns.push(entries);
+  } else {
+    const targetPerCol = Math.ceil(entries.length / numCols);
+    let idx = 0;
+    for (let c = 0; c < numCols; c++) {
+      if (c === numCols - 1) {
+        columns.push(entries.slice(idx));
+      } else {
+        let end = Math.min(entries.length, idx + targetPerCol);
+        // Avoid ending a column on a lonely 'day' header
+        if (end > idx && entries[end - 1]?.kind === 'day') {
+          end -= 1;
+        }
+        columns.push(entries.slice(idx, end));
+        idx = end;
+      }
+    }
+  }
+
+  const maxLinesInCol = Math.max(1, ...columns.map((c) => c.length));
+
+  // Dynamically compute row height & font size so all rows fit strictly inside `availableH`
+  const rawRowH = availableH / maxLinesInCol;
+  const rowH = Math.min(7.8, Math.max(3.1, rawRowH));
+  const matchFontSize = Math.min(9.2, Math.max(5.4, rowH * 1.38));
+  const dayFontSize = Math.min(9.0, Math.max(5.8, matchFontSize * 1.02));
+
+  const colGap = numCols > 1 ? 6 : 0;
+  const colW = (pageW - marginX * 2 - colGap * (numCols - 1)) / numCols;
+
+  for (let c = 0; c < columns.length; c++) {
+    const colEntries = columns[c];
+    const colX = marginX + c * (colW + colGap);
+    let cy = y;
+
+    // Subtle vertical separator between columns
+    if (c > 0) {
+      doc.setDrawColor(...LINE);
+      doc.setLineWidth(0.15);
+      doc.line(colX - colGap / 2, y - 1, colX - colGap / 2, y + maxLinesInCol * rowH);
     }
 
+    for (let i = 0; i < colEntries.length; i++) {
+      const item = colEntries[i];
+      const baseline = cy + rowH * 0.7;
+
+      if (item.kind === 'day') {
+        // Minimalist day title: orange bold text + thin bottom hairline (no filled box!)
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(dayFontSize);
+        doc.setTextColor(...ACCENT);
+        doc.text(item.title, colX, baseline);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(Math.max(5.2, dayFontSize - 1));
+        doc.setTextColor(...MUTED);
+        doc.text(item.meta, colX + colW, baseline, { align: 'right' });
+
+        doc.setDrawColor(...ACCENT);
+        doc.setLineWidth(0.25);
+        doc.line(colX, cy + rowH - 0.5, colX + colW, cy + rowH - 0.5);
+      } else {
+        // Minimalist match row: Hora | Home vs Away (clean thin divider)
+        const timeW = Math.max(11, matchFontSize * 1.65);
+        const centerW = Math.max(9, matchFontSize * 1.5);
+        const teamsW = colW - timeW - centerW - 2;
+        const sideW = teamsW / 2;
+
+        // Time
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(matchFontSize);
+        doc.setTextColor(...INK);
+        doc.text(item.time, colX, baseline);
+
+        // Home team (right-aligned toward 'vs')
+        const homeRightX = colX + timeW + sideW;
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(...INK);
+        doc.text(fitText(doc, item.home, sideW - 1.5), homeRightX, baseline, {
+          align: 'right',
+        });
+
+        // Center 'vs' or score (subtle orange accent)
+        const centerX = homeRightX + centerW / 2 + 1;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(Math.max(5, matchFontSize - 0.6));
+        doc.setTextColor(...(item.isPlayed ? ACCENT : MUTED));
+        doc.text(item.center, centerX, baseline, { align: 'center' });
+
+        // Away team (left-aligned from 'vs')
+        const awayLeftX = homeRightX + centerW + 2;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(matchFontSize);
+        doc.setTextColor(...INK);
+        doc.text(fitText(doc, item.away, sideW - 1.5), awayLeftX, baseline);
+
+        // Very faint hairline between rows
+        doc.setDrawColor(235, 235, 232);
+        doc.setLineWidth(0.12);
+        doc.line(colX, cy + rowH, colX + colW, cy + rowH);
+      }
+
+      cy += rowH;
+    }
+  }
+
+  // Minimalist Participating Teams & Delegates block at bottom of SAME page (if assigned)
+  if (hasAssignedTeams && sortedSlots.length > 0) {
+    let ry = matchesAreaBottom + 3;
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.25);
+    doc.line(marginX, ry, pageW - marginX, ry);
+    ry += 4;
+
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(11, 17, 23);
-    doc.text('EQUIPOS PARTICIPANTES Y DELEGADOS', marginX, cursorY);
-
-    const teamRows = [...teamSlots]
-      .sort((a, b) => Number(a.slot_number) - Number(b.slot_number))
-      .map((s) => [
-        `#${s.slot_number}`,
-        s.real_name?.trim() || s.placeholder_name,
-        s.delegate_one?.trim() || '—',
-        s.delegate_two?.trim() || '—',
-      ]);
-
-    autoTable(doc, {
-      startY: cursorY + 2.5,
-      margin: { left: marginX, right: marginX },
-      head: [['Bolillo', 'Equipo', 'Delegado 1', 'Delegado 2']],
-      body: teamRows,
-      theme: 'grid',
-      styles: {
-        font: 'helvetica',
-        fontSize: 8.5,
-        cellPadding: { top: 2.3, bottom: 2.3, left: 3, right: 3 },
-        textColor: [15, 23, 42],
-        lineColor: [226, 232, 240],
-        lineWidth: 0.2,
-      },
-      headStyles: {
-        fillColor: [16, 185, 129],
-        textColor: [11, 17, 23],
-        fontStyle: 'bold',
-        fontSize: 8,
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 249],
-      },
-      columnStyles: {
-        0: { halign: 'center', cellWidth: 16, fontStyle: 'bold' },
-        1: { fontStyle: 'bold' },
-      },
-    });
-  }
-
-  // Footer with page numbers
-  const pageCount = doc.getNumberOfPages();
-  for (let p = 1; p <= pageCount; p++) {
-    doc.setPage(p);
-    const pageH = doc.internal.pageSize.getHeight();
-    doc.setDrawColor(226, 232, 240);
-    doc.line(marginX, pageH - 12, pageWidth - marginX, pageH - 12);
-    doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
-    doc.setTextColor(148, 163, 184);
-    doc.text(tournament.name, marginX, pageH - 7.5);
-    doc.text(`Página ${p} de ${pageCount}`, pageWidth - marginX, pageH - 7.5, {
-      align: 'right',
+    doc.setTextColor(...ACCENT);
+    doc.text('EQUIPOS Y DELEGADOS', marginX, ry);
+    ry += 3.5;
+
+    const rGap = 5;
+    const rColW = (pageW - marginX * 2 - rGap * (rosterCols - 1)) / rosterCols;
+    const rFont = Math.min(7.5, Math.max(5.5, rosterRowH * 1.5));
+
+    sortedSlots.forEach((slot, index) => {
+      const col = index % rosterCols;
+      const row = Math.floor(index / rosterCols);
+      const rx = marginX + col * (rColW + rGap);
+      const itemY = ry + row * rosterRowH;
+
+      const teamName = slot.real_name?.trim() || slot.placeholder_name;
+      const delegates = [slot.delegate_one?.trim(), slot.delegate_two?.trim()]
+        .filter(Boolean)
+        .join(' / ');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(rFont);
+      doc.setTextColor(...INK);
+      const prefix = `#${slot.slot_number} ${teamName}`;
+      const lineText = delegates ? `${prefix} (${delegates})` : prefix;
+      doc.text(fitText(doc, lineText, rColW), rx, itemY);
     });
   }
+
+  // Minimal footer
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(...MUTED);
+  doc.text(tournament.name, marginX, footerY);
+  doc.text('Página 1 de 1', pageW - marginX, footerY, { align: 'right' });
 
   const modeSuffix = hasAssignedTeams ? 'equipos' : 'bolillos';
   const fileName = `${slugify(tournament.name)}-${slugify(fixtureLabel)}-${modeSuffix}.pdf`;

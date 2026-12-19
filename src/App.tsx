@@ -252,11 +252,11 @@ export default function App() {
         <div className="max-w-3xl mx-auto px-4 pt-4 pb-3 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-400 flex items-center justify-center shrink-0">
                 <Trophy className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-400">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange-400">
                   {detail?.tournament.sport || 'Torneo Deportivo'}
                 </p>
                 <h1 className="font-display text-base sm:text-lg font-bold leading-tight truncate">
@@ -291,7 +291,7 @@ export default function App() {
                 )}
                 <button
                   onClick={handleSignOut}
-                  className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 active:bg-white/20"
+                  className="p-1.5 rounded-lg bg-orange-500/20 text-orange-300 active:bg-white/20"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -304,7 +304,7 @@ export default function App() {
             <select
               value={activeId ?? ''}
               onChange={(e) => handleSelectTournament(Number(e.target.value))}
-              className="w-full px-3 py-2 text-xs font-semibold bg-white/10 border border-white/10 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              className="w-full px-3 py-2 text-xs font-semibold bg-white/10 border border-white/10 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-orange-400"
             >
               {tournaments.map((t) => (
                 <option key={t.id} value={t.id} className="text-slate-900">
@@ -329,7 +329,7 @@ export default function App() {
                   onClick={() => setActiveTab(item.id)}
                   className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${
                     active
-                      ? 'bg-emerald-500 text-[#0b1117] shadow-xs'
+                      ? 'bg-orange-500 text-[#0b1117] shadow-xs'
                       : 'text-stone-300 hover:text-white'
                   }`}
                 >
@@ -396,7 +396,7 @@ export default function App() {
           />
         ) : loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-stone-400 gap-2.5">
-            <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+            <Loader2 className="h-6 w-6 animate-spin text-orange-600" />
             <p className="text-xs font-medium">Cargando campeonato...</p>
           </div>
         ) : !detail ? (
@@ -414,7 +414,7 @@ export default function App() {
                 onClick={() => setActiveTab('builder')}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0b1117] text-white text-xs font-bold mt-2"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-orange-400" />
                 Crear campeonato y fixtures
               </button>
             )}
@@ -504,7 +504,7 @@ export default function App() {
 
       {toast && (
         <div className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-[#0b1117] text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 text-xs font-semibold no-print">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+          <CheckCircle2 className="h-4 w-4 text-orange-400 shrink-0" />
           <span>{toast}</span>
         </div>
       )}

@@ -53,17 +53,17 @@ export default function StandingsView({
                 return (
                   <tr
                     key={row.slotNumber}
-                    className={isFirst ? 'bg-emerald-50/40' : 'bg-white'}
+                    className={isFirst ? 'bg-orange-50/40' : 'bg-white'}
                   >
                     <td
                       className={`py-3.5 pl-3.5 pr-2 text-center font-display font-bold sticky left-0 z-10 ${
-                        isFirst ? 'bg-emerald-50/40' : 'bg-white'
+                        isFirst ? 'bg-orange-50/40' : 'bg-white'
                       }`}
                     >
                       <span
                         className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
                           idx === 0
-                            ? 'bg-[#0b1117] text-emerald-400'
+                            ? 'bg-[#0b1117] text-orange-400'
                             : idx === 1
                               ? 'bg-stone-200 text-stone-700'
                               : idx === 2
@@ -76,7 +76,7 @@ export default function StandingsView({
                     </td>
                     <td
                       className={`py-3.5 px-2 sticky left-9 z-10 max-w-[170px] ${
-                        isFirst ? 'bg-emerald-50/40' : 'bg-white'
+                        isFirst ? 'bg-orange-50/40' : 'bg-white'
                       }`}
                     >
                       <div className="flex items-center gap-2">

@@ -50,7 +50,7 @@ export default function TeamsDrawView({
           realName: d.real_name ? d.real_name.trim() : null,
           delegateOne: (d.delegate_one || '').trim(),
           delegateTwo: (d.delegate_two || '').trim(),
-          color: d.color || '#10b981',
+          color: d.color || '#f97316',
         })),
       );
     } finally {
@@ -83,7 +83,7 @@ export default function TeamsDrawView({
       <div className="bg-white rounded-2xl border border-stone-200/80 p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+            <div className="p-2.5 rounded-xl bg-orange-50 text-orange-600 shrink-0">
               <Users className="h-5 w-5" />
             </div>
             <div>
@@ -106,7 +106,7 @@ export default function TeamsDrawView({
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 text-emerald-400" />
+                <Save className="h-4 w-4 text-orange-400" />
               )}
               Guardar equipos y delegados
             </button>
@@ -123,7 +123,7 @@ export default function TeamsDrawView({
                 <div className="flex items-center gap-2.5">
                   <div
                     className="h-9 w-9 rounded-xl text-white font-display font-bold flex items-center justify-center shrink-0 text-sm"
-                    style={{ backgroundColor: slot.color || '#10b981' }}
+                    style={{ backgroundColor: slot.color || '#f97316' }}
                   >
                     #{slot.slot_number}
                   </div>
@@ -135,7 +135,7 @@ export default function TeamsDrawView({
                 {isAdmin && (
                   <input
                     type="color"
-                    value={slot.color || '#10b981'}
+                    value={slot.color || '#f97316'}
                     onChange={(e) =>
                       updateSlot(
                         Number(slot.slot_number),
@@ -167,7 +167,7 @@ export default function TeamsDrawView({
                         )
                       }
                       placeholder="Ej. Club Deportivo Bolívar"
-                      className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
 
@@ -188,7 +188,7 @@ export default function TeamsDrawView({
                           )
                         }
                         placeholder="Nombre delegado 1"
-                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                       />
                     </div>
                     <div>
@@ -207,7 +207,7 @@ export default function TeamsDrawView({
                           )
                         }
                         placeholder="Nombre delegado 2"
-                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                       />
                     </div>
                   </div>
@@ -221,13 +221,13 @@ export default function TeamsDrawView({
                     <div className="flex flex-wrap gap-2 text-xs text-stone-500 pt-0.5">
                       {slot.delegate_one && (
                         <span className="inline-flex items-center gap-1">
-                          <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                          <UserCheck className="h-3.5 w-3.5 text-orange-600" />
                           {slot.delegate_one}
                         </span>
                       )}
                       {slot.delegate_two && (
                         <span className="inline-flex items-center gap-1">
-                          <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                          <UserCheck className="h-3.5 w-3.5 text-orange-600" />
                           {slot.delegate_two}
                         </span>
                       )}
