@@ -154,6 +154,23 @@ export const api = {
       true,
     ),
 
+  applySchedule: (
+    tournamentId: number,
+    days: Array<{
+      dayNumber: number;
+      label: string;
+      eventDate?: string | null;
+      startTime?: string;
+      endTime?: string;
+      matchCount: number;
+    }>,
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/schedule`,
+      { method: 'POST', body: JSON.stringify({ days }) },
+      true,
+    ),
+
   updateTeams: (
     id: number,
     teams: Array<{

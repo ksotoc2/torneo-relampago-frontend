@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  CalendarDays,
   Clock,
   Edit3,
   FileDown,
@@ -7,12 +8,17 @@ import {
   Minus,
   Plus,
   Radio,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
   exportFixtureOptionToPdf,
   exportOfficialFixtureToPdf,
 } from '../lib/fixturePdf';
+import {
+  distributeMatchesAcrossDays,
+  previewPunctualTimes,
+} from '../lib/schedulePreview';
 import type {
   FixtureOptionRecord,
   MatchRecord,
@@ -20,6 +26,15 @@ import type {
   TeamSlot,
   TournamentDetail,
 } from '../types/tournament';
+
+export interface ScheduleDayDraft {
+  dayNumber: number;
+  label: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  matchCount: number;
+}
 
 interface FixtureViewProps {
   detail: TournamentDetail;
@@ -35,6 +50,16 @@ interface FixtureViewProps {
       status: MatchStatus;
       notes: string;
     },
+  ) => Promise<void>;
+  onApplySchedule: (
+    days: Array<{
+      dayNumber: number;
+      label: string;
+      eventDate?: string | null;
+      startTime?: string;
+      endTime?: string;
+      matchCount: number;
+    }>,
   ) => Promise<void>;
 }
 
@@ -67,6 +92,7 @@ export default function FixtureView({
   bolilloMode,
   isAdmin,
   onSaveMatch,
+  onApplySchedule,
 }: FixtureViewProps) {
   const lockedOptions = detail.fixtureOptions.filter((o) => o.is_locked);
   const hasOfficialFixture = detail.matches.length > 0;
@@ -86,6 +112,12 @@ export default function FixtureView({
   const [awayScore, setAwayScore] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Admin post-selection schedule modal state (matches per day + optional punctual times)
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [scheduleDays, setScheduleDays] = useState<ScheduleDayDraft[]>([]);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   useEffect(() => {
     if (lockedOptions.length > 0) {
@@ -276,6 +308,154 @@ export default function FixtureView({
       setEditingMatch(null);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openScheduleModal = () => {
+    setScheduleError(null);
+    const totalMatches = detail.matches.length;
+    const baseDaysCount = Math.max(
+      1,
+      Math.min(7, Number(detail.tournament.days_count) || detail.days.length || 3),
+    );
+    const existingHasValidSum =
+      detail.days.length > 0 &&
+      detail.days.reduce((sum, d) => sum + Number(d.match_count || 0), 0) ===
+        totalMatches;
+
+    if (existingHasValidSum) {
+      setScheduleDays(
+        detail.days.map((d, idx) => {
+          const isPlaceholder =
+            d.start_time === '00:00' && d.end_time === '23:59';
+          return {
+            dayNumber: idx + 1,
+            label: d.label || `Día ${idx + 1}`,
+            eventDate: d.event_date || '',
+            startTime: isPlaceholder ? '' : d.start_time || '',
+            endTime: isPlaceholder ? '' : d.end_time || '',
+            matchCount: Number(d.match_count || 0),
+          };
+        }),
+      );
+    } else {
+      const dist = distributeMatchesAcrossDays(totalMatches, baseDaysCount);
+      setScheduleDays(
+        dist.map((cnt, idx) => {
+          const existing = detail.days[idx];
+          const isPlaceholder =
+            !existing ||
+            (existing.start_time === '00:00' && existing.end_time === '23:59');
+          return {
+            dayNumber: idx + 1,
+            label: existing?.label || `Día ${idx + 1}`,
+            eventDate: existing?.event_date || '',
+            startTime: isPlaceholder ? '' : existing.start_time || '',
+            endTime: isPlaceholder ? '' : existing.end_time || '',
+            matchCount: cnt,
+          };
+        }),
+      );
+    }
+    setScheduleModalOpen(true);
+  };
+
+  const handleScheduleDaysCount = (nextCount: number) => {
+    const clamped = Math.max(1, Math.min(7, nextCount));
+    const dist = distributeMatchesAcrossDays(detail.matches.length, clamped);
+    setScheduleDays((prev) =>
+      Array.from({ length: clamped }, (_, idx) => {
+        const existing = prev[idx];
+        return {
+          dayNumber: idx + 1,
+          label: existing?.label || `Día ${idx + 1}`,
+          eventDate: existing?.eventDate || '',
+          startTime: existing?.startTime || '',
+          endTime: existing?.endTime || '',
+          matchCount: dist[idx] ?? 0,
+        };
+      }),
+    );
+    setScheduleError(null);
+  };
+
+  const handleAutoDistribute = () => {
+    const dist = distributeMatchesAcrossDays(
+      detail.matches.length,
+      scheduleDays.length,
+    );
+    setScheduleDays((prev) =>
+      prev.map((d, idx) => ({ ...d, matchCount: dist[idx] ?? 0 })),
+    );
+    setScheduleError(null);
+  };
+
+  const updateScheduleDay = (
+    idx: number,
+    patch: Partial<ScheduleDayDraft>,
+  ) => {
+    setScheduleDays((prev) =>
+      prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)),
+    );
+    setScheduleError(null);
+  };
+
+  const handleScheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const totalMatches = detail.matches.length;
+    const assigned = scheduleDays.reduce((s, d) => s + d.matchCount, 0);
+    if (assigned !== totalMatches) {
+      setScheduleError(
+        `Debes asignar exactamente ${totalMatches} partidos (actualmente tienes ${assigned}).`,
+      );
+      return;
+    }
+    for (const d of scheduleDays) {
+      const hasStart = d.startTime.trim().length > 0;
+      const hasEnd = d.endTime.trim().length > 0;
+      if (hasStart !== hasEnd) {
+        setScheduleError(
+          `En ${d.label || `Día ${d.dayNumber}`}, ingresa hora de inicio y fin, o deja ambas vacías para horario manual.`,
+        );
+        return;
+      }
+      if (hasStart && hasEnd && d.matchCount > 0) {
+        const times = previewPunctualTimes(
+          d.startTime.trim(),
+          d.endTime.trim(),
+          d.matchCount,
+        );
+        if (times.length === 0) {
+          setScheduleError(
+            `En ${d.label || `Día ${d.dayNumber}`}, la hora de fin debe ser posterior a la hora de inicio.`,
+          );
+          return;
+        }
+      }
+    }
+
+    setSavingSchedule(true);
+    setScheduleError(null);
+    try {
+      await onApplySchedule(
+        scheduleDays.map((d, idx) => ({
+          dayNumber: idx + 1,
+          label: d.label.trim() || `Día ${idx + 1}`,
+          eventDate: d.eventDate.trim() || null,
+          startTime: d.startTime.trim(),
+          endTime: d.endTime.trim(),
+          matchCount: d.matchCount,
+        })),
+      );
+      setScheduleModalOpen(false);
+    } catch (err) {
+      setScheduleError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la programación',
+      );
+    } finally {
+      setSavingSchedule(false);
     }
   };
 
@@ -572,7 +752,15 @@ export default function FixtureView({
           </div>
 
           {isAdmin && (
-            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
+              <button
+                type="button"
+                onClick={openScheduleModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold shadow-xs hover:bg-slate-800 active:scale-95 transition-all"
+              >
+                <CalendarDays className="h-3.5 w-3.5 text-orange-400" />
+                {hasAssignedDays ? 'Editar días y horarios' : 'Programar días y horarios'}
+              </button>
               {hasRealTeams && (
                 <button
                   type="button"
@@ -609,6 +797,27 @@ export default function FixtureView({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {isAdmin && !hasAssignedDays && (
+        <div className="rounded-2xl bg-orange-50/90 border border-orange-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 no-print animate-fade-up">
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-orange-950">
+              Fixture oficial listo · Falta repartir días y horarios
+            </p>
+            <p className="text-[11px] text-orange-800/80">
+              Define cuántos partidos se juegan por día y sus horarios (automáticos o manuales).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openScheduleModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-xs font-extrabold shadow-xs active:scale-95 shrink-0"
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
+            Programar ahora
+          </button>
         </div>
       )}
 
@@ -846,6 +1055,271 @@ export default function FixtureView({
                   className="px-5 py-2.5 text-sm font-extrabold bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 rounded-xl shadow-md disabled:opacity-60"
                 >
                   {saving ? 'Guardando...' : 'Guardar partido'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Post-Selection Schedule Modal: Matches per day + optional punctual times */}
+      {scheduleModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto animate-modal-spring">
+            <div className="px-5 py-4 bg-[#0b1117] text-white flex items-center justify-between sticky top-0 z-10">
+              <div>
+                <h3 className="font-display font-bold text-base">
+                  Programar días y horarios
+                </h3>
+                <p className="text-xs text-orange-300">
+                  {detail.matches.length} partidos del fixture oficial (sin alterar el orden)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScheduleModalOpen(false)}
+                className="p-2 rounded-xl text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleScheduleSubmit} className="p-5 space-y-4">
+              {/* Days count & auto-distribute bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-700">Días:</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleScheduleDaysCount(scheduleDays.length - 1)
+                    }
+                    disabled={scheduleDays.length <= 1}
+                    className="h-8 w-8 rounded-lg bg-white border border-slate-300 flex items-center justify-center disabled:opacity-40 active:scale-95"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="font-display text-sm font-extrabold text-slate-900 w-5 text-center tabular-nums">
+                    {scheduleDays.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleScheduleDaysCount(scheduleDays.length + 1)
+                    }
+                    disabled={scheduleDays.length >= 7}
+                    className="h-8 w-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center disabled:opacity-40 active:scale-95"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAutoDistribute}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-orange-300 active:scale-95"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-orange-500" />
+                  Repartir equitativo
+                </button>
+              </div>
+
+              {/* Sum counter */}
+              {(() => {
+                const assigned = scheduleDays.reduce(
+                  (s, d) => s + d.matchCount,
+                  0,
+                );
+                const exact = assigned === detail.matches.length;
+                return (
+                  <div
+                    className={`rounded-xl px-3.5 py-2 text-xs font-bold flex items-center justify-between ${
+                      exact
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : 'bg-amber-50 text-amber-900 border border-amber-200'
+                    }`}
+                  >
+                    <span>Partidos asignados</span>
+                    <span className="font-display tabular-nums">
+                      {assigned} / {detail.matches.length}
+                    </span>
+                  </div>
+                );
+              })()}
+
+              {/* Per-day cards */}
+              <div className="space-y-3">
+                {scheduleDays.map((day, idx) => {
+                  const hasBothTimes =
+                    day.startTime.trim().length > 0 &&
+                    day.endTime.trim().length > 0;
+                  const preview =
+                    hasBothTimes && day.matchCount > 0
+                      ? previewPunctualTimes(
+                          day.startTime.trim(),
+                          day.endTime.trim(),
+                          day.matchCount,
+                        )
+                      : [];
+                  return (
+                    <div
+                      key={day.dayNumber}
+                      className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <input
+                          type="text"
+                          value={day.label}
+                          maxLength={60}
+                          onChange={(e) =>
+                            updateScheduleDay(idx, { label: e.target.value })
+                          }
+                          className="font-display text-sm font-extrabold text-slate-900 bg-transparent border-b border-transparent focus:border-orange-400 focus:outline-none w-32"
+                        />
+
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            Partidos:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateScheduleDay(idx, {
+                                matchCount: Math.max(0, day.matchCount - 1),
+                              })
+                            }
+                            className="h-9 w-9 rounded-xl bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="font-display text-base font-extrabold text-slate-900 w-7 text-center tabular-nums">
+                            {day.matchCount}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateScheduleDay(idx, {
+                                matchCount: Math.min(
+                                  detail.matches.length,
+                                  day.matchCount + 1,
+                                ),
+                              })
+                            }
+                            className="h-9 w-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center active:bg-orange-200"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                            Fecha (opcional)
+                          </label>
+                          <input
+                            type="date"
+                            value={day.eventDate}
+                            onChange={(e) =>
+                              updateScheduleDay(idx, {
+                                eventDate: e.target.value,
+                              })
+                            }
+                            className="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                            Hora inicio (opcional)
+                          </label>
+                          <input
+                            type="time"
+                            value={day.startTime}
+                            onChange={(e) =>
+                              updateScheduleDay(idx, {
+                                startTime: e.target.value,
+                              })
+                            }
+                            className="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                            Hora fin (opcional)
+                          </label>
+                          <input
+                            type="time"
+                            value={day.endTime}
+                            onChange={(e) =>
+                              updateScheduleDay(idx, {
+                                endTime: e.target.value,
+                              })
+                            }
+                            className="w-full px-2.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                      </div>
+
+                      {preview.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          <span className="text-[10px] font-bold text-slate-400 mr-1">
+                            Horarios:
+                          </span>
+                          {preview.map((t, i) => (
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 text-[10px] font-bold tabular-nums"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateScheduleDay(idx, {
+                                startTime: '',
+                                endTime: '',
+                              })
+                            }
+                            className="ml-auto text-[10px] font-semibold text-slate-400 underline"
+                          >
+                            Dejar manual
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-slate-400">
+                          Sin horario automático: podrás ingresar la hora de cada partido manualmente.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {scheduleError && (
+                <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                  {scheduleError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleModalOpen(false)}
+                  className="px-4 py-2.5 text-sm font-bold text-slate-600 active:bg-slate-100 rounded-xl"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    savingSchedule ||
+                    scheduleDays.reduce((s, d) => s + d.matchCount, 0) !==
+                      detail.matches.length
+                  }
+                  className="px-5 py-2.5 text-sm font-extrabold bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 rounded-xl shadow-md disabled:opacity-50"
+                >
+                  {savingSchedule ? 'Guardando...' : 'Aplicar programación'}
                 </button>
               </div>
             </form>

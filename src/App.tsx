@@ -237,6 +237,22 @@ export default function App() {
     showToast('Partido actualizado.');
   };
 
+  const handleApplySchedule = async (
+    days: Array<{
+      dayNumber: number;
+      label: string;
+      eventDate?: string | null;
+      startTime?: string;
+      endTime?: string;
+      matchCount: number;
+    }>,
+  ) => {
+    if (!detail) return;
+    const updated = await api.applySchedule(detail.tournament.id, days);
+    setDetail(updated);
+    showToast('Días y horarios programados.');
+  };
+
   const handleDeleteTournament = async () => {
     if (!detail) return;
     if (
@@ -500,6 +516,7 @@ export default function App() {
             bolilloMode={authState.isAdmin ? bolilloMode : false}
             isAdmin={authState.isAdmin}
             onSaveMatch={handleSaveMatch}
+            onApplySchedule={handleApplySchedule}
           />
         ) : authState.isAdmin && activeTab === 'teams' ? (
           <div className="animate-fade-up">
