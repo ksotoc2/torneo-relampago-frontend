@@ -29,6 +29,7 @@ interface FixtureBuilderProps {
   activeTournament: TournamentDetail | null;
   onRequestSignIn: () => void;
   onTournamentUpdated: (detail: TournamentDetail, toastMsg?: string) => void;
+  onDeleteTournament: () => Promise<void>;
 }
 
 const TEAM_PRESETS = [4, 5, 6, 7, 8, 10, 12];
@@ -39,6 +40,7 @@ export default function FixtureBuilder({
   activeTournament,
   onRequestSignIn,
   onTournamentUpdated,
+  onDeleteTournament,
 }: FixtureBuilderProps) {
   // Tournament create / edit organizer state
   const [showNewTournamentForm, setShowNewTournamentForm] = useState(
@@ -523,6 +525,31 @@ export default function FixtureBuilder({
             )}
             {editingTournamentInfo ? 'Guardar cambios' : 'Crear campeonato'}
           </button>
+
+          {editingTournamentInfo && activeTournament && (
+            <div className="pt-4 mt-2 border-t border-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <p className="text-xs font-bold text-red-700">
+                  Zona de peligro
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Elimina permanentemente este campeonato, sus fixtures y partidos.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await onDeleteTournament();
+                  setShowNewTournamentForm(false);
+                  setEditingTournamentInfo(false);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 text-xs font-bold active:scale-95 transition-colors shrink-0"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar campeonato
+              </button>
+            </div>
+          )}
         </form>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">

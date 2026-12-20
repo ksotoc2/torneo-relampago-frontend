@@ -12,7 +12,6 @@ import {
   Radio,
   Shield,
   SlidersHorizontal,
-  Trash2,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -362,15 +361,6 @@ export default function App() {
                     Bolillos
                   </button>
                 )}
-                {detail && (
-                  <button
-                    onClick={handleDeleteTournament}
-                    className="p-2 rounded-xl bg-white/10 text-slate-300 hover:text-red-400 hover:bg-white/15 transition-colors active:scale-95"
-                    title="Eliminar torneo"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
                 <button
                   onClick={handleSignOut}
                   className="p-2 rounded-xl bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 transition-colors active:scale-95"
@@ -472,6 +462,7 @@ export default function App() {
               activeTournament={detail}
               onRequestSignIn={handleSignIn}
               onTournamentUpdated={handleTournamentUpdated}
+              onDeleteTournament={handleDeleteTournament}
             />
           </div>
         ) : authState.isAdmin && activeTab === 'admins' ? (
