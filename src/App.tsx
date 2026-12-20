@@ -327,7 +327,7 @@ export default function App() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-400">
                     <Flame className="h-3 w-3" />
-                    {detail?.tournament.sport || 'Torneo Relámpago'}
+                    Torneo Relámpago
                   </span>
                   {liveMatchesCount > 0 && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[10px] font-extrabold uppercase tracking-wider">

@@ -57,7 +57,7 @@ export const api = {
 
   createTournament: (payload: {
     name: string;
-    sport: string;
+    sport?: string;
     organizerSector?: string;
     organizerDelegateOne?: string;
     organizerDelegateTwo?: string;

@@ -46,7 +46,6 @@ export default function FixtureBuilder({
   );
   const [editingTournamentInfo, setEditingTournamentInfo] = useState(false);
   const [newName, setNewName] = useState('Campeonato Relámpago 2026');
-  const [newSport, setNewSport] = useState('Fútbol');
   const [organizerSector, setOrganizerSector] = useState('');
   const [organizerDelegateOne, setOrganizerDelegateOne] = useState('');
   const [organizerDelegateTwo, setOrganizerDelegateTwo] = useState('');
@@ -129,7 +128,6 @@ export default function FixtureBuilder({
     setEditingTournamentInfo(true);
     setShowNewTournamentForm(true);
     setNewName(activeTournament.tournament.name);
-    setNewSport(activeTournament.tournament.sport);
     setOrganizerSector(activeTournament.tournament.organizer_sector || '');
     setOrganizerDelegateOne(
       activeTournament.tournament.organizer_delegate_one || '',
@@ -143,7 +141,6 @@ export default function FixtureBuilder({
     setEditingTournamentInfo(false);
     setShowNewTournamentForm(true);
     setNewName('Campeonato Relámpago 2026');
-    setNewSport('Fútbol');
     setOrganizerSector('');
     setOrganizerDelegateOne('');
     setOrganizerDelegateTwo('');
@@ -159,7 +156,6 @@ export default function FixtureBuilder({
           activeTournament.tournament.id,
           {
             name: newName.trim() || activeTournament.tournament.name,
-            sport: newSport.trim() || 'Fútbol',
             organizerSector: organizerSector.trim(),
             organizerDelegateOne: organizerDelegateOne.trim(),
             organizerDelegateTwo: organizerDelegateTwo.trim(),
@@ -174,7 +170,6 @@ export default function FixtureBuilder({
       } else {
         const created = await api.createTournament({
           name: newName.trim() || 'Campeonato Relámpago',
-          sport: newSport.trim() || 'Fútbol',
           organizerSector: organizerSector.trim(),
           organizerDelegateOne: organizerDelegateOne.trim(),
           organizerDelegateTwo: organizerDelegateTwo.trim(),
@@ -409,30 +404,17 @@ export default function FixtureBuilder({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nombre del campeonato *
-              </label>
-              <input
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Disciplina
-              </label>
-              <input
-                type="text"
-                value={newSport}
-                onChange={(e) => setNewSport(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nombre del campeonato *
+            </label>
+            <input
+              type="text"
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
