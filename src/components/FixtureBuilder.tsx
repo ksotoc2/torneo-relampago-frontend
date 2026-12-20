@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertCircle,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Dices,
   FileDown,
   FolderPlus,
@@ -15,18 +14,11 @@ import {
   Pencil,
   Plus,
   Save,
-  Sparkles,
-  Sunrise,
   Trash2,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { exportFixtureOptionToPdf } from '../lib/fixturePdf';
-import {
-  distributeMatchesAcrossDays,
-  previewPunctualTimes,
-} from '../lib/schedulePreview';
 import type {
-  DayConfigInput,
   FixtureOptionRecord,
   FixturePreviewResponse,
   TournamentDetail,
@@ -42,26 +34,13 @@ interface FixtureBuilderProps {
 const TEAM_PRESETS = [4, 5, 6, 7, 8, 10, 12];
 const DAY_PRESETS = [1, 2, 3, 4];
 
-function buildInitialDays(teamCount: number, daysCount: number): DayConfigInput[] {
-  const totalMatches = (teamCount * (teamCount - 1)) / 2;
-  const dist = distributeMatchesAcrossDays(totalMatches, daysCount);
-  return dist.map((mc, idx) => ({
-    dayNumber: idx + 1,
-    label: `Día ${idx + 1}`,
-    eventDate: '',
-    startTime: '09:00',
-    endTime: '17:30',
-    matchCount: mc,
-  }));
-}
-
 export default function FixtureBuilder({
   isAdmin,
   activeTournament,
   onRequestSignIn,
   onTournamentUpdated,
 }: FixtureBuilderProps) {
-  // New tournament creation / edit organizer form
+  // Tournament create / edit organizer state
   const [showNewTournamentForm, setShowNewTournamentForm] = useState(
     !activeTournament,
   );
@@ -76,16 +55,13 @@ export default function FixtureBuilder({
   const [lossPoints, setLossPoints] = useState('0');
   const [creatingTournament, setCreatingTournament] = useState(false);
 
-  // Fixture option generator form
+  // Simplified single-list fixture generator state (ONLY teamCount & daysCount)
   const [editingOptionId, setEditingOptionId] = useState<number | null>(null);
   const [optionLabel, setOptionLabel] = useState('');
   const [teamCount, setTeamCount] = useState(6);
   const [teamCountInput, setTeamCountInput] = useState('6');
   const [daysCount, setDaysCount] = useState(3);
   const [daysCountInput, setDaysCountInput] = useState('3');
-  const [days, setDays] = useState<DayConfigInput[]>(() =>
-    buildInitialDays(6, 3),
-  );
 
   const [preview, setPreview] = useState<FixturePreviewResponse | null>(null);
   const [expandedOptionId, setExpandedOptionId] = useState<number | null>(null);
@@ -95,11 +71,6 @@ export default function FixtureBuilder({
   const [error, setError] = useState<string | null>(null);
 
   const totalExpectedMatches = (teamCount * (teamCount - 1)) / 2;
-  const currentSum = useMemo(
-    () => days.reduce((acc, d) => acc + (Number(d.matchCount) || 0), 0),
-    [days],
-  );
-  const isSumValid = currentSum === totalExpectedMatches;
 
   const applyTeamAndDays = (newTeams: number, newDays: number) => {
     const clampedTeams = Math.max(2, Math.min(24, Math.round(newTeams)));
@@ -108,19 +79,6 @@ export default function FixtureBuilder({
     setTeamCountInput(String(clampedTeams));
     setDaysCount(clampedDays);
     setDaysCountInput(String(clampedDays));
-
-    const total = (clampedTeams * (clampedTeams - 1)) / 2;
-    const dist = distributeMatchesAcrossDays(total, clampedDays);
-    setDays((prev) =>
-      dist.map((mc, idx) => ({
-        dayNumber: idx + 1,
-        label: prev[idx]?.label || `Día ${idx + 1}`,
-        eventDate: prev[idx]?.eventDate || '',
-        startTime: prev[idx]?.startTime || '09:00',
-        endTime: prev[idx]?.endTime || '17:30',
-        matchCount: mc,
-      })),
-    );
     setPreview(null);
   };
 
@@ -131,18 +89,6 @@ export default function FixtureBuilder({
       const parsed = Number(digits);
       if (parsed >= 2 && parsed <= 24) {
         setTeamCount(parsed);
-        const total = (parsed * (parsed - 1)) / 2;
-        const dist = distributeMatchesAcrossDays(total, daysCount);
-        setDays((prev) =>
-          dist.map((mc, idx) => ({
-            dayNumber: idx + 1,
-            label: prev[idx]?.label || `Día ${idx + 1}`,
-            eventDate: prev[idx]?.eventDate || '',
-            startTime: prev[idx]?.startTime || '09:00',
-            endTime: prev[idx]?.endTime || '17:30',
-            matchCount: mc,
-          })),
-        );
         setPreview(null);
       }
     }
@@ -164,18 +110,6 @@ export default function FixtureBuilder({
       const parsed = Number(digits);
       if (parsed >= 1 && parsed <= 14) {
         setDaysCount(parsed);
-        const total = (teamCount * (teamCount - 1)) / 2;
-        const dist = distributeMatchesAcrossDays(total, parsed);
-        setDays((prev) =>
-          dist.map((mc, idx) => ({
-            dayNumber: idx + 1,
-            label: prev[idx]?.label || `Día ${idx + 1}`,
-            eventDate: prev[idx]?.eventDate || '',
-            startTime: prev[idx]?.startTime || '09:00',
-            endTime: prev[idx]?.endTime || '17:30',
-            matchCount: mc,
-          })),
-        );
         setPreview(null);
       }
     }
@@ -188,25 +122,6 @@ export default function FixtureBuilder({
       return;
     }
     applyTeamAndDays(teamCount, parsed);
-  };
-
-  const handleAutoDistribute = () => {
-    const dist = distributeMatchesAcrossDays(totalExpectedMatches, days.length);
-    setDays((prev) =>
-      prev.map((d, idx) => ({ ...d, matchCount: dist[idx] ?? 0 })),
-    );
-    setPreview(null);
-  };
-
-  const updateDayField = (
-    idx: number,
-    field: keyof DayConfigInput,
-    value: string | number,
-  ) => {
-    setDays((prev) =>
-      prev.map((d, i) => (i === idx ? { ...d, [field]: value } : d)),
-    );
-    setPreview(null);
   };
 
   const openEditOrganizer = () => {
@@ -285,15 +200,9 @@ export default function FixtureBuilder({
 
   const handlePreviewMix = async () => {
     setError(null);
-    if (!isSumValid) {
-      setError(
-        `La suma de partidos por día (${currentSum}) debe ser exactamente ${totalExpectedMatches}.`,
-      );
-      return;
-    }
     setBusy(true);
     try {
-      const res = await api.previewFixture({ teamCount, days });
+      const res = await api.previewFixture({ teamCount, daysCount });
       setPreview(res);
     } catch (err) {
       setError(
@@ -307,19 +216,12 @@ export default function FixtureBuilder({
   const handleSaveOption = async () => {
     if (!activeTournament) return;
     setError(null);
-    if (!isSumValid) {
-      setError(
-        `La suma de partidos por día (${currentSum}) debe ser exactamente ${totalExpectedMatches}.`,
-      );
-      return;
-    }
-
     setSavingOption(true);
     try {
       const payload = {
         label: optionLabel.trim() || `Fixture ${teamCount} equipos`,
         teamCount,
-        days,
+        daysCount,
         matches: preview?.matches,
         audit: preview?.audit,
       };
@@ -339,7 +241,7 @@ export default function FixtureBuilder({
         updated,
         editingOptionId
           ? 'Opción de fixture actualizada.'
-          : `Opción de fixture para ${teamCount} equipos guardada.`,
+          : `Fixture de ${teamCount} equipos guardado.`,
       );
     } catch (err) {
       setError(
@@ -358,9 +260,8 @@ export default function FixtureBuilder({
     setOptionLabel(opt.label);
     setTeamCount(Number(opt.team_count));
     setTeamCountInput(String(opt.team_count));
-    setDaysCount(opt.days_config.length);
-    setDaysCountInput(String(opt.days_config.length));
-    setDays(opt.days_config);
+    setDaysCount(Number(opt.days_count));
+    setDaysCountInput(String(opt.days_count));
     setPreview({
       matches: opt.matches_data,
       audit: opt.audit_data,
@@ -372,7 +273,7 @@ export default function FixtureBuilder({
     if (!activeTournament) return;
     if (
       !window.confirm(
-        `¿Fijar "${opt.label}"? Una vez fijado, esta mezcla de partidos quedará bloqueada y ya no se podrá modificar ni eliminar.`,
+        `¿Fijar "${opt.label}"? Una vez fijado, esta lista de partidos quedará bloqueada y ya no se podrá modificar ni eliminar.`,
       )
     ) {
       return;
@@ -390,7 +291,7 @@ export default function FixtureBuilder({
       }
       onTournamentUpdated(
         updated,
-        `"${opt.label}" fijado. Ya no se puede modificar y está listo para compartir o elegir.`,
+        `"${opt.label}" fijado. Ya no se puede modificar y está listo para elegir.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al fijar fixture');
@@ -417,7 +318,7 @@ export default function FixtureBuilder({
       );
       onTournamentUpdated(
         updated,
-        `"${opt.label}" activado como fixture oficial del campeonato.`,
+        `"${opt.label}" activado como fixture oficial. Ya puedes asignar días y horas manualmente.`,
       );
     } catch (err) {
       setError(
@@ -453,14 +354,14 @@ export default function FixtureBuilder({
 
   if (!isAdmin) {
     return (
-      <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-4">
-        <Lock className="h-7 w-7 text-stone-400 mx-auto" />
-        <p className="text-sm text-stone-600">
+      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-4">
+        <Lock className="h-7 w-7 text-slate-400 mx-auto" />
+        <p className="text-sm text-slate-600">
           Esta sección es exclusiva para administradores.
         </p>
         <button
           onClick={onRequestSignIn}
-          className="px-5 py-2.5 rounded-xl bg-[#0b1117] text-white text-xs font-bold"
+          className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
         >
           Iniciar sesión
         </button>
@@ -476,7 +377,7 @@ export default function FixtureBuilder({
       {!activeTournament || showNewTournamentForm ? (
         <form
           onSubmit={handleSaveTournamentForm}
-          className="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs space-y-4"
+          className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -484,14 +385,13 @@ export default function FixtureBuilder({
                 <FolderPlus className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="font-display text-base font-bold text-[#0b1117]">
+                <h2 className="font-display text-base font-bold text-slate-900">
                   {editingTournamentInfo
                     ? 'Editar Campeonato y Organizadores'
                     : 'Crear Campeonato'}
                 </h2>
-                <p className="text-xs text-stone-500">
-                  Define el sector organizador y sus 2 delegados organizadores
-                  (independientes de los equipos participantes).
+                <p className="text-xs text-slate-500">
+                  Define el sector organizador y sus 2 delegados organizadores.
                 </p>
               </div>
             </div>
@@ -502,7 +402,7 @@ export default function FixtureBuilder({
                   setShowNewTournamentForm(false);
                   setEditingTournamentInfo(false);
                 }}
-                className="text-xs font-semibold text-stone-500"
+                className="text-xs font-semibold text-slate-500"
               >
                 Cancelar
               </button>
@@ -511,7 +411,7 @@ export default function FixtureBuilder({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Nombre del campeonato *
               </label>
               <input
@@ -519,29 +419,28 @@ export default function FixtureBuilder({
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Disciplina
               </label>
               <input
                 type="text"
                 value={newSport}
                 onChange={(e) => setNewSport(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
           </div>
 
-          {/* Organizer Sector + 2 Organizer Delegates */}
-          <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Organización del campeonato
             </p>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Sector / Equipo organizador
               </label>
               <input
@@ -549,13 +448,13 @@ export default function FixtureBuilder({
                 maxLength={120}
                 value={organizerSector}
                 onChange={(e) => setOrganizerSector(e.target.value)}
-                placeholder="Ej. Sector Norte / Equipo Los Tigres"
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                placeholder="Ej. Sector San Pedro"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Delegado organizador 1
                 </label>
                 <input
@@ -564,11 +463,11 @@ export default function FixtureBuilder({
                   value={organizerDelegateOne}
                   onChange={(e) => setOrganizerDelegateOne(e.target.value)}
                   placeholder="Nombre completo"
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Delegado organizador 2
                 </label>
                 <input
@@ -577,7 +476,7 @@ export default function FixtureBuilder({
                   value={organizerDelegateTwo}
                   onChange={(e) => setOrganizerDelegateTwo(e.target.value)}
                   placeholder="Nombre completo"
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
             </div>
@@ -586,7 +485,7 @@ export default function FixtureBuilder({
           {!editingTournamentInfo && (
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Pts Ganar
                 </label>
                 <input
@@ -596,11 +495,11 @@ export default function FixtureBuilder({
                   onChange={(e) =>
                     setWinPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
                   }
-                  className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                  className="w-full px-3 py-2 text-center font-bold border border-slate-300 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Pts Empate
                 </label>
                 <input
@@ -610,11 +509,11 @@ export default function FixtureBuilder({
                   onChange={(e) =>
                     setDrawPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
                   }
-                  className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                  className="w-full px-3 py-2 text-center font-bold border border-slate-300 rounded-xl"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Pts Perder
                 </label>
                 <input
@@ -624,7 +523,7 @@ export default function FixtureBuilder({
                   onChange={(e) =>
                     setLossPoints(e.target.value.replace(/\D/g, '').slice(0, 2))
                   }
-                  className="w-full px-3 py-2 text-center font-bold border border-stone-300 rounded-xl"
+                  className="w-full px-3 py-2 text-center font-bold border border-slate-300 rounded-xl"
                 />
               </div>
             </div>
@@ -633,23 +532,23 @@ export default function FixtureBuilder({
           <button
             type="submit"
             disabled={creatingTournament}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0b1117] text-white text-sm font-bold disabled:opacity-60"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-sm font-extrabold shadow-sm disabled:opacity-60"
           >
             {creatingTournament ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Save className="h-4 w-4 text-orange-400" />
+              <Save className="h-4 w-4" />
             )}
             {editingTournamentInfo ? 'Guardar cambios' : 'Crear campeonato'}
           </button>
         </form>
       ) : (
-        <div className="bg-white rounded-2xl border border-stone-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-[#0b1117] truncate">
+            <p className="text-xs font-bold text-slate-900 truncate">
               {activeTournament.tournament.name}
             </p>
-            <p className="text-[11px] text-stone-500 truncate">
+            <p className="text-[11px] text-slate-500 truncate">
               {activeTournament.tournament.organizer_sector
                 ? `Organiza: ${activeTournament.tournament.organizer_sector}`
                 : 'Sin sector organizador registrado'}
@@ -667,7 +566,7 @@ export default function FixtureBuilder({
             <button
               type="button"
               onClick={openEditOrganizer}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-stone-700 bg-stone-100 px-2.5 py-1.5 rounded-lg"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1.5 rounded-lg"
             >
               <Pencil className="h-3 w-3" />
               Organizador
@@ -684,24 +583,23 @@ export default function FixtureBuilder({
         </div>
       )}
 
-      {/* Section 2: Saved Fixture Options (Draft / Locked / Active) */}
+      {/* Section 2: Saved Fixture Options */}
       {activeTournament && (
         <section className="space-y-3">
           <div className="px-1">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-stone-800">
+            <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-slate-800">
               Fixtures guardados ({savedOptions.length})
             </h2>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-slate-500">
               Guarda distintas cantidades de equipos, descárgalos en PDF,
-              fíjalos para bloquearlos y selecciona el oficial.
+              fíjalos y elige el oficial en tu reunión.
             </p>
           </div>
 
           {savedOptions.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-6 text-center text-xs text-stone-500">
+            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
               Todavía no guardaste opciones de fixture. Usa el generador de
-              abajo para mezclar y guardar tu primera opción (ej. 6, 7 u 8
-              equipos).
+              abajo para mezclar y guardar tu primera lista.
             </div>
           ) : (
             <div className="space-y-3">
@@ -716,37 +614,37 @@ export default function FixtureBuilder({
                 return (
                   <div
                     key={opt.id}
-                    className={`bg-white rounded-2xl border p-4 space-y-3 transition-all ${
+                    className={`bg-white rounded-2xl border p-4 space-y-3 shadow-xs ${
                       opt.is_selected
                         ? 'border-orange-500 ring-1 ring-orange-500/30'
                         : opt.is_locked
-                          ? 'border-stone-300'
-                          : 'border-stone-200/80'
+                          ? 'border-slate-300'
+                          : 'border-slate-200/80'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-display text-sm font-bold text-[#0b1117]">
+                          <h3 className="font-display text-sm font-bold text-slate-900">
                             {opt.label}
                           </h3>
                           {opt.is_selected ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-500 text-[#0b1117]">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-500 text-slate-950">
                               <Check className="h-3 w-3" />
                               Oficial en uso
                             </span>
                           ) : opt.is_locked ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0b1117] text-white">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900 text-white">
                               <Lock className="h-3 w-3 text-orange-400" />
-                              Fijado (Inmutable)
+                              Fijado
                             </span>
                           ) : (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              Borrador editable
+                              Borrador
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-stone-500 mt-1">
+                        <p className="text-xs text-slate-500 mt-1">
                           {opt.team_count} equipos · {opt.days_count} días ·{' '}
                           {opt.matches_data.length} partidos
                         </p>
@@ -763,8 +661,7 @@ export default function FixtureBuilder({
                               false,
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0b1117] text-white text-xs font-bold"
-                          title="Descargar PDF en modo bolillos"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold"
                         >
                           <FileDown className="h-3.5 w-3.5 text-orange-400" />
                           PDF{hasAssignedForSelected ? ' Bolillos' : ''}
@@ -782,7 +679,6 @@ export default function FixtureBuilder({
                               )
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold"
-                            title="Descargar PDF con equipos asignados"
                           >
                             <FileDown className="h-3.5 w-3.5" />
                             PDF Equipos
@@ -796,32 +692,27 @@ export default function FixtureBuilder({
                               isExpanded ? null : Number(opt.id),
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 text-xs font-semibold text-stone-700"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700"
                         >
                           {isExpanded ? (
                             <ChevronUp className="h-3.5 w-3.5" />
                           ) : (
                             <ChevronDown className="h-3.5 w-3.5" />
                           )}
-                          {isExpanded ? 'Ocultar' : 'Ver rol'}
+                          {isExpanded ? 'Ocultar' : 'Ver lista'}
                         </button>
                       </div>
                     </div>
 
-                    {/* Audit chips */}
                     <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                      <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
-                        Aperturas rep.: {opt.audit_data?.firstOfDayViolations ?? 0}
-                      </span>
                       <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
                         Seguidos: {opt.audit_data?.consecutiveViolations ?? 0}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         Descanso ≥ 2: {opt.audit_data?.twoOrMoreRestPct ?? 100}%
                       </span>
                     </div>
 
-                    {/* Actions */}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {!opt.is_locked && (
                         <>
@@ -829,7 +720,7 @@ export default function FixtureBuilder({
                             type="button"
                             onClick={() => loadOptionForEditing(opt)}
                             disabled={isBusyThis}
-                            className="px-3 py-2 rounded-xl bg-stone-100 active:bg-stone-200 text-xs font-bold text-stone-800"
+                            className="px-3 py-2 rounded-xl bg-slate-100 active:bg-slate-200 text-xs font-bold text-slate-800"
                           >
                             Volver a mezclar
                           </button>
@@ -837,7 +728,7 @@ export default function FixtureBuilder({
                             type="button"
                             onClick={() => handleLockOption(opt)}
                             disabled={isBusyThis}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b1117] active:bg-stone-800 text-xs font-bold text-white"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 active:bg-slate-800 text-xs font-bold text-white"
                           >
                             <Lock className="h-3.5 w-3.5 text-orange-400" />
                             Fijar fixture
@@ -846,7 +737,7 @@ export default function FixtureBuilder({
                             type="button"
                             onClick={() => handleDeleteOption(opt)}
                             disabled={isBusyThis}
-                            className="p-2 rounded-xl text-stone-400 active:text-red-600 active:bg-red-50 ml-auto"
+                            className="p-2 rounded-xl text-slate-400 active:text-red-600 active:bg-red-50 ml-auto"
                             title="Eliminar borrador"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -859,7 +750,7 @@ export default function FixtureBuilder({
                           type="button"
                           onClick={() => handleSelectOption(opt)}
                           disabled={isBusyThis}
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 active:bg-orange-700 text-white text-xs font-bold shadow-xs"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-xs font-extrabold shadow-xs"
                         >
                           {isBusyThis ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -871,42 +762,30 @@ export default function FixtureBuilder({
                       )}
                     </div>
 
-                    {/* Expanded matches preview */}
+                    {/* Expanded single-list preview */}
                     {isExpanded && (
-                      <div className="pt-3 border-t border-stone-100 grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {opt.days_config.map((day) => {
-                          const dayMatches = opt.matches_data.filter(
-                            (m) => m.dayNumber === day.dayNumber,
-                          );
-                          return (
-                            <div
-                              key={day.dayNumber}
-                              className="rounded-xl border border-stone-200 overflow-hidden"
-                            >
-                              <div className="px-3 py-2 bg-[#0b1117] text-white text-[11px] font-bold flex justify-between">
-                                <span>{day.label}</span>
-                                <span className="text-orange-400">
-                                  {day.startTime}–{day.endTime}
-                                </span>
-                              </div>
-                              <div className="divide-y divide-stone-100 text-xs">
-                                {dayMatches.map((m) => (
-                                  <div
-                                    key={m.globalOrder}
-                                    className="px-3 py-2 flex items-center justify-between gap-2"
-                                  >
-                                    <span className="font-mono font-bold text-stone-600">
-                                      {m.scheduledTime}
-                                    </span>
-                                    <span className="font-semibold text-[#0b1117]">
-                                      Equipo {m.homeSlot} vs Equipo {m.awaySlot}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
+                      <div className="pt-3 border-t border-slate-100 divide-y divide-slate-100 text-xs">
+                        {opt.matches_data.map((m, i) => (
+                          <div
+                            key={m.globalOrder}
+                            className="py-2 flex items-center gap-3"
+                          >
+                            <span className="font-display font-bold text-slate-400 w-7">
+                              #{i + 1}
+                            </span>
+                            <div className="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                              <span className="font-bold text-slate-900 text-right">
+                                Equipo {m.homeSlot}
+                              </span>
+                              <span className="text-[10px] font-extrabold uppercase text-orange-600">
+                                vs
+                              </span>
+                              <span className="font-bold text-slate-900 text-left">
+                                Equipo {m.awaySlot}
+                              </span>
                             </div>
-                          );
-                        })}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -917,19 +796,19 @@ export default function FixtureBuilder({
         </section>
       )}
 
-      {/* Section 3: Generator / Mixer for a new (or draft) fixture option */}
+      {/* Section 3: Simplified Single-List Generator (ONLY teamCount + daysCount) */}
       {activeTournament && (
-        <section className="bg-white rounded-2xl border border-stone-200/90 p-4 sm:p-5 shadow-xs space-y-5">
+        <section className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0b1117]">
+              <h2 className="font-display text-base font-bold text-slate-900">
                 {editingOptionId
                   ? 'Editando borrador de fixture'
-                  : 'Crear nueva opción de fixture (Bolillos)'}
+                  : 'Generar fixture en lista única (Bolillos)'}
               </h2>
-              <p className="text-xs text-stone-500">
-                Mezcla cuantas veces quieras y guarda la mezcla exacta cuando
-                quede lista.
+              <p className="text-xs text-slate-500">
+                Solo elige cantidad de equipos y días. Los días y horarios de
+                cada partido se asignan manualmente después.
               </p>
             </div>
             {editingOptionId && (
@@ -940,15 +819,15 @@ export default function FixtureBuilder({
                   setOptionLabel('');
                   setPreview(null);
                 }}
-                className="text-xs font-semibold text-stone-500"
+                className="text-xs font-semibold text-slate-500"
               >
-                Cancelar edición
+                Cancelar
               </button>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Etiqueta de esta opción (opcional)
             </label>
             <input
@@ -956,19 +835,18 @@ export default function FixtureBuilder({
               maxLength={100}
               value={optionLabel}
               onChange={(e) => setOptionLabel(e.target.value)}
-              placeholder={`Fixture ${teamCount} equipos (${daysCount} días)`}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+              placeholder={`Fixture ${teamCount} equipos`}
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
           </div>
 
-          {/* Touch-friendly Team Count & Days Count Steppers */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wide text-stone-600">
+                <label className="text-xs font-bold uppercase tracking-wide text-slate-600">
                   Cantidad de equipos
                 </label>
-                <span className="text-xs font-semibold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-full">
+                <span className="text-xs font-bold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-full">
                   {totalExpectedMatches} partidos
                 </span>
               </div>
@@ -978,7 +856,7 @@ export default function FixtureBuilder({
                   type="button"
                   onClick={() => applyTeamAndDays(teamCount - 1, daysCount)}
                   disabled={teamCount <= 2}
-                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                  className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center active:bg-slate-100 disabled:opacity-40 shrink-0"
                 >
                   <Minus className="h-5 w-5" />
                 </button>
@@ -989,13 +867,13 @@ export default function FixtureBuilder({
                   value={teamCountInput}
                   onChange={(e) => handleTeamTextChange(e.target.value)}
                   onBlur={handleTeamBlur}
-                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <button
                   type="button"
                   onClick={() => applyTeamAndDays(teamCount + 1, daysCount)}
                   disabled={teamCount >= 24}
-                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                  className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center active:bg-slate-100 disabled:opacity-40 shrink-0"
                 >
                   <Plus className="h-5 w-5" />
                 </button>
@@ -1009,8 +887,8 @@ export default function FixtureBuilder({
                     onClick={() => applyTeamAndDays(n, daysCount)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                       teamCount === n
-                        ? 'bg-[#0b1117] text-orange-400'
-                        : 'bg-white border border-stone-200 text-stone-700'
+                        ? 'bg-slate-900 text-orange-400'
+                        : 'bg-white border border-slate-200 text-slate-700'
                     }`}
                   >
                     {n}
@@ -1019,12 +897,12 @@ export default function FixtureBuilder({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wide text-stone-600">
+                <label className="text-xs font-bold uppercase tracking-wide text-slate-600">
                   Días de campeonato
                 </label>
-                <span className="text-xs text-stone-500">1 a 14 días</span>
+                <span className="text-xs text-slate-500">Sin repartir aún</span>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1032,7 +910,7 @@ export default function FixtureBuilder({
                   type="button"
                   onClick={() => applyTeamAndDays(teamCount, daysCount - 1)}
                   disabled={daysCount <= 1}
-                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                  className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center active:bg-slate-100 disabled:opacity-40 shrink-0"
                 >
                   <Minus className="h-5 w-5" />
                 </button>
@@ -1043,13 +921,13 @@ export default function FixtureBuilder({
                   value={daysCountInput}
                   onChange={(e) => handleDaysTextChange(e.target.value)}
                   onBlur={handleDaysBlur}
-                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="flex-1 h-12 text-center font-display text-xl font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <button
                   type="button"
                   onClick={() => applyTeamAndDays(teamCount, daysCount + 1)}
                   disabled={daysCount >= 14}
-                  className="h-12 w-12 rounded-xl bg-white border border-stone-300 flex items-center justify-center active:bg-stone-100 disabled:opacity-40 shrink-0"
+                  className="h-12 w-12 rounded-xl bg-white border border-slate-300 flex items-center justify-center active:bg-slate-100 disabled:opacity-40 shrink-0"
                 >
                   <Plus className="h-5 w-5" />
                 </button>
@@ -1063,175 +941,14 @@ export default function FixtureBuilder({
                     onClick={() => applyTeamAndDays(teamCount, d)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                       daysCount === d
-                        ? 'bg-[#0b1117] text-orange-400'
-                        : 'bg-white border border-stone-200 text-stone-700'
+                        ? 'bg-slate-900 text-orange-400'
+                        : 'bg-white border border-slate-200 text-slate-700'
                     }`}
                   >
                     {d} {d === 1 ? 'día' : 'días'}
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
-
-          {/* Days config */}
-          <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="text-xs text-stone-500">
-                Partidos requeridos:{' '}
-                <strong className="text-[#0b1117]">
-                  {totalExpectedMatches}
-                </strong>{' '}
-                · Configurados:{' '}
-                <strong
-                  className={isSumValid ? 'text-orange-600' : 'text-red-600'}
-                >
-                  {currentSum}
-                </strong>
-              </p>
-              <button
-                type="button"
-                onClick={handleAutoDistribute}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 text-stone-700"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Distribuir automáticamente
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {days.map((day, idx) => {
-                const liveTimes = previewPunctualTimes(
-                  day.startTime,
-                  day.endTime,
-                  day.matchCount,
-                );
-                return (
-                  <div
-                    key={day.dayNumber}
-                    className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                          Jornada
-                        </label>
-                        <input
-                          type="text"
-                          value={day.label}
-                          onChange={(e) =>
-                            updateDayField(idx, 'label', e.target.value)
-                          }
-                          className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                          Fecha (opcional)
-                        </label>
-                        <input
-                          type="date"
-                          value={day.eventDate || ''}
-                          onChange={(e) =>
-                            updateDayField(idx, 'eventDate', e.target.value)
-                          }
-                          className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                          Partidos
-                        </label>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateDayField(
-                                idx,
-                                'matchCount',
-                                Math.max(0, day.matchCount - 1),
-                              )
-                            }
-                            disabled={day.matchCount <= 0}
-                            className="h-10 w-10 rounded-xl bg-white border border-stone-300 flex items-center justify-center disabled:opacity-40"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </button>
-                          <div className="flex-1 h-10 rounded-xl bg-white border border-stone-300 flex items-center justify-center font-display font-bold text-base">
-                            {day.matchCount}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateDayField(
-                                idx,
-                                'matchCount',
-                                Math.min(
-                                  totalExpectedMatches,
-                                  day.matchCount + 1,
-                                ),
-                              )
-                            }
-                            disabled={day.matchCount >= totalExpectedMatches}
-                            className="h-10 w-10 rounded-xl bg-white border border-stone-300 flex items-center justify-center disabled:opacity-40"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:col-span-2 gap-2.5">
-                        <div>
-                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                            Inicio
-                          </label>
-                          <input
-                            type="time"
-                            value={day.startTime}
-                            onChange={(e) =>
-                              updateDayField(idx, 'startTime', e.target.value)
-                            }
-                            className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                            Fin último
-                          </label>
-                          <input
-                            type="time"
-                            value={day.endTime}
-                            onChange={(e) =>
-                              updateDayField(idx, 'endTime', e.target.value)
-                            }
-                            className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                      <Clock className="h-3.5 w-3.5 text-stone-400" />
-                      {liveTimes.length === 0 ? (
-                        <span className="text-amber-600">
-                          Sin partidos o rango inválido
-                        </span>
-                      ) : (
-                        liveTimes.map((t, i) => (
-                          <span
-                            key={i}
-                            className="px-2 py-0.5 rounded-md bg-white border border-stone-200 font-mono font-bold text-stone-800"
-                          >
-                            {t}
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </div>
 
@@ -1249,8 +966,8 @@ export default function FixtureBuilder({
             <button
               type="button"
               onClick={handlePreviewMix}
-              disabled={busy || !isSumValid}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0b1117] active:bg-stone-800 text-white text-sm font-bold disabled:opacity-50"
+              disabled={busy}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 active:bg-slate-800 text-white text-sm font-bold disabled:opacity-50"
             >
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1263,8 +980,8 @@ export default function FixtureBuilder({
             <button
               type="button"
               onClick={handleSaveOption}
-              disabled={savingOption || !isSumValid || !preview}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-orange-600 active:bg-orange-700 text-white text-sm font-bold shadow-xs disabled:opacity-50"
+              disabled={savingOption || !preview}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-sm font-extrabold shadow-xs disabled:opacity-50"
             >
               {savingOption ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1277,67 +994,46 @@ export default function FixtureBuilder({
             </button>
           </div>
 
-          {/* Live preview of the exact mix to be saved */}
+          {/* Single flat list preview */}
           {preview && (
-            <div className="pt-4 border-t border-stone-200 space-y-3">
+            <div className="pt-4 border-t border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-sm font-bold text-[#0b1117]">
-                  Mezcla actual ({teamCount} equipos)
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Lista única ({preview.matches.length} partidos · {teamCount}{' '}
+                  equipos)
                 </h3>
                 <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
                   <span className="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700">
-                    Aperturas rep.: {preview.audit.firstOfDayViolations}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700">
                     Seguidos: {preview.audit.consecutiveViolations}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700">
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
                     Descanso ≥ 2: {preview.audit.twoOrMoreRestPct}%
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {days.map((day) => {
-                  const dayMatches = preview.matches.filter(
-                    (m) => m.dayNumber === day.dayNumber,
-                  );
-                  return (
-                    <div
-                      key={day.dayNumber}
-                      className="rounded-xl border border-stone-200 overflow-hidden"
-                    >
-                      <div className="px-3.5 py-2 bg-[#0b1117] text-white text-xs font-bold flex justify-between">
-                        <span>{day.label}</span>
-                        <span className="text-orange-400">
-                          {day.startTime}–{day.endTime}
-                        </span>
-                      </div>
-                      <div className="divide-y divide-stone-100 text-xs">
-                        {dayMatches.map((m) => (
-                          <div
-                            key={m.globalOrder}
-                            className="px-3 py-2.5 flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-bold text-stone-700">
-                                {m.scheduledTime}
-                              </span>
-                              {m.orderInDay === 1 && (
-                                <span title="Primer partido del día">
-                                  <Sunrise className="h-3.5 w-3.5 text-amber-500" />
-                                </span>
-                              )}
-                            </div>
-                            <span className="font-semibold text-[#0b1117]">
-                              Equipo {m.homeSlot} vs Equipo {m.awaySlot}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+              <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                {preview.matches.map((m, idx) => (
+                  <div
+                    key={m.globalOrder}
+                    className="px-4 py-2.5 flex items-center gap-3 text-xs sm:text-sm"
+                  >
+                    <span className="font-display font-bold text-slate-400 w-7 shrink-0">
+                      #{idx + 1}
+                    </span>
+                    <div className="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                      <span className="font-bold text-slate-900 text-right">
+                        Equipo {m.homeSlot}
+                      </span>
+                      <span className="text-[11px] font-extrabold uppercase text-orange-600">
+                        vs
+                      </span>
+                      <span className="font-bold text-slate-900 text-left">
+                        Equipo {m.awaySlot}
+                      </span>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </div>
           )}

@@ -219,6 +219,8 @@ export default function App() {
   const handleSaveMatch = async (
     matchId: number,
     payload: {
+      dayNumber?: number;
+      scheduledTime?: string;
       homeScore: number | null;
       awayScore: number | null;
       status: MatchStatus;
@@ -232,7 +234,7 @@ export default function App() {
       payload,
     );
     setDetail(updated);
-    showToast('Partido actualizado en tiempo real.');
+    showToast('Partido actualizado.');
   };
 
   const handleDeleteTournament = async () => {

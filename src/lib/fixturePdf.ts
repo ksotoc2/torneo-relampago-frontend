@@ -101,38 +101,57 @@ export function exportFixtureToPdf(opts: ExportFixturePdfOptions): void {
     return slot.real_name.trim();
   };
 
-  // Build flat ordered list of day headers + matches
+  // Build flat ordered list: either single unified list (if no days assigned yet) or grouped by day
   const sortedDays = [...days].sort((a, b) => a.dayNumber - b.dayNumber);
+  const hasAssignedDays = matches.some((m) => m.dayNumber > 0);
   const entries: LineEntry[] = [];
 
-  for (const day of sortedDays) {
-    const dayMatches = matches
-      .filter((m) => m.dayNumber === day.dayNumber)
-      .sort((a, b) => a.orderInDay - b.orderInDay);
-    if (dayMatches.length === 0) continue;
-
+  const pushMatch = (m: PdfMatchItem, fallbackOrder: number) => {
+    const isPlayed =
+      m.status === 'played' &&
+      m.homeScore !== null &&
+      m.homeScore !== undefined &&
+      m.awayScore !== null &&
+      m.awayScore !== undefined;
+    const leftCol = m.scheduledTime?.trim()
+      ? m.scheduledTime.trim()
+      : `#${m.orderInDay || fallbackOrder}`;
     entries.push({
-      kind: 'day',
-      title: `${day.label.toUpperCase()}${day.eventDate ? ` · ${day.eventDate}` : ''}`,
-      meta: `${day.startTime}–${day.endTime}`,
+      kind: 'match',
+      order: m.orderInDay || fallbackOrder,
+      time: leftCol,
+      home: resolveTeamName(m.homeSlot),
+      center: isPlayed ? `${m.homeScore} - ${m.awayScore}` : 'vs',
+      away: resolveTeamName(m.awaySlot),
+      isPlayed,
     });
+  };
 
-    for (const m of dayMatches) {
-      const isPlayed =
-        m.status === 'played' &&
-        m.homeScore !== null &&
-        m.homeScore !== undefined &&
-        m.awayScore !== null &&
-        m.awayScore !== undefined;
+  if (!hasAssignedDays) {
+    matches.forEach((m, idx) => pushMatch(m, idx + 1));
+  } else {
+    for (const day of sortedDays) {
+      const dayMatches = matches
+        .filter((m) => m.dayNumber === day.dayNumber)
+        .sort((a, b) => a.orderInDay - b.orderInDay);
+      if (dayMatches.length === 0) continue;
+
       entries.push({
-        kind: 'match',
-        order: m.orderInDay,
-        time: m.scheduledTime,
-        home: resolveTeamName(m.homeSlot),
-        center: isPlayed ? `${m.homeScore} - ${m.awayScore}` : 'vs',
-        away: resolveTeamName(m.awaySlot),
-        isPlayed,
+        kind: 'day',
+        title: `${day.label.toUpperCase()}${day.eventDate ? ` · ${day.eventDate}` : ''}`,
+        meta: `${dayMatches.length} partidos`,
       });
+      dayMatches.forEach((m, idx) => pushMatch(m, idx + 1));
+    }
+
+    const unassigned = matches.filter((m) => m.dayNumber === 0);
+    if (unassigned.length > 0) {
+      entries.push({
+        kind: 'day',
+        title: 'POR PROGRAMAR',
+        meta: `${unassigned.length} partidos`,
+      });
+      unassigned.forEach((m, idx) => pushMatch(m, idx + 1));
     }
   }
 

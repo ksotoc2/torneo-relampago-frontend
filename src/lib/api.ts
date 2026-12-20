@@ -87,7 +87,11 @@ export const api = {
       true,
     ),
 
-  previewFixture: (payload: { teamCount: number; days: DayConfigInput[] }) =>
+  previewFixture: (payload: {
+    teamCount: number;
+    daysCount: number;
+    days?: DayConfigInput[];
+  }) =>
     apiFetch<FixturePreviewResponse>(
       '/tournaments/preview-fixture',
       { method: 'POST', body: JSON.stringify(payload) },
@@ -99,7 +103,8 @@ export const api = {
     payload: {
       label?: string;
       teamCount: number;
-      days: DayConfigInput[];
+      daysCount: number;
+      days?: DayConfigInput[];
       matches?: GeneratedMatchPreview[];
       audit?: FixtureAudit;
     },
@@ -116,7 +121,8 @@ export const api = {
     payload: {
       label?: string;
       teamCount: number;
-      days: DayConfigInput[];
+      daysCount: number;
+      days?: DayConfigInput[];
       matches?: GeneratedMatchPreview[];
       audit?: FixtureAudit;
     },
@@ -168,6 +174,8 @@ export const api = {
     tournamentId: number,
     matchId: number,
     payload: {
+      dayNumber?: number;
+      scheduledTime?: string;
       homeScore?: number | null;
       awayScore?: number | null;
       status?: 'scheduled' | 'first_half' | 'halftime' | 'second_half' | 'played';
