@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Dices,
   ExternalLink,
-  Flame,
   Loader2,
   LogOut,
   Radio,
@@ -323,18 +322,14 @@ export default function App() {
               </div>
 
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-400">
-                    <Flame className="h-3 w-3" />
-                    Torneo Relámpago
-                  </span>
-                  {liveMatchesCount > 0 && (
+                {liveMatchesCount > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap mb-0.5">
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[10px] font-extrabold uppercase tracking-wider">
                       <Radio className="h-2.5 w-2.5 animate-pulse" />
                       {liveMatchesCount} en vivo
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
                 <h1 className="font-display text-lg sm:text-xl font-bold leading-tight tracking-tight truncate">
                   {detail?.tournament.name || 'Campeonato Relámpago'}
                 </h1>
