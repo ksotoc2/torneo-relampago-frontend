@@ -211,7 +211,7 @@ export default function App() {
     if (!detail) return;
     const updated = await api.updateTeams(detail.tournament.id, teams);
     setDetail(updated);
-    showToast('Equipos y delegados guardados.');
+    showToast('Equipos guardados.');
   };
 
   const handleSaveMatch = async (

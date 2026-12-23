@@ -510,9 +510,7 @@ export default function FixtureView({
       played && hasScore && Number(m.home_score) > Number(m.away_score);
     const awayWon =
       played && hasScore && Number(m.away_score) > Number(m.home_score);
-    const leftBadge = m.scheduled_time?.trim()
-      ? m.scheduled_time.trim()
-      : `#${m.global_order}`;
+    const timeLabel = m.scheduled_time?.trim() || '';
 
     return (
       <div
@@ -524,31 +522,38 @@ export default function FixtureView({
             : 'border border-slate-200/80 shadow-xs hover:border-orange-200 hover:shadow-md'
         }`}
       >
-        {(live || played) && (
-          <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-display text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
+              #{m.order_in_day || m.global_order}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-display text-xs font-extrabold tabular-nums ${
+                timeLabel
+                  ? 'bg-orange-50 text-orange-700 border border-orange-200/80'
+                  : 'bg-slate-50 text-slate-400 border border-slate-200/70'
+              }`}
+            >
+              <Clock className="h-3 w-3 shrink-0" />
+              {timeLabel || 'Hora por definir'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
             {live ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
                 {getStatusLabel(m.status)}
               </span>
-            ) : (
+            ) : played ? (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider">
                 Finalizado
               </span>
-            )}
-            {live && (
-              <span className="text-[10px] font-bold text-orange-600 uppercase">
-                En vivo
-              </span>
-            )}
+            ) : null}
           </div>
-        )}
+        </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <span className="font-display text-xs sm:text-sm font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded-lg tabular-nums min-w-[46px] text-center shrink-0">
-            {leftBadge}
-          </span>
-
           <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <div className="flex items-center justify-end gap-1.5 min-w-0">
               <span
@@ -611,7 +616,7 @@ export default function FixtureView({
         </div>
 
         {m.notes && (
-          <p className="text-[11px] text-slate-400 mt-1.5 pl-14 truncate">
+          <p className="text-[11px] text-slate-400 mt-1.5 truncate">
             {m.notes}
           </p>
         )}

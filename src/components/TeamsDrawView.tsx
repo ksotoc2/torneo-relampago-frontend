@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Save, UserCheck, Users } from 'lucide-react';
+import { Loader2, Save, Users } from 'lucide-react';
 import type { TeamSlot, TournamentDetail } from '../types/tournament';
 
 interface TeamsDrawViewProps {
@@ -30,7 +30,7 @@ export default function TeamsDrawView({
 
   const updateSlot = (
     slotNumber: number,
-    field: 'real_name' | 'delegate_one' | 'delegate_two' | 'color',
+    field: 'real_name' | 'color',
     value: string,
   ) => {
     setDrafts((prev) =>
@@ -48,8 +48,8 @@ export default function TeamsDrawView({
         drafts.map((d) => ({
           slotNumber: Number(d.slot_number),
           realName: d.real_name ? d.real_name.trim() : null,
-          delegateOne: (d.delegate_one || '').trim(),
-          delegateTwo: (d.delegate_two || '').trim(),
+          delegateOne: '',
+          delegateTwo: '',
           color: d.color || '#f97316',
         })),
       );
@@ -67,7 +67,7 @@ export default function TeamsDrawView({
         </h2>
         <p className="text-xs text-stone-500 max-w-sm mx-auto">
           Primero fija tus opciones de fixture en la pestaña{' '}
-          <strong>Fixture</strong> y selecciona la opción definitiva según la
+          <strong>Fixtures</strong> y selecciona la opción definitiva según la
           cantidad de equipos inscritos para habilitar el sorteo de bolillos.
         </p>
       </div>
@@ -88,11 +88,10 @@ export default function TeamsDrawView({
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-[#0b1117]">
-                Equipos y Delegados (Sorteo)
+                Equipos (Sorteo)
               </h2>
               <p className="text-xs text-stone-500">
-                {assignedCount} de {drafts.length} bolillos asignados · Registra
-                el equipo y sus dos delegados.
+                {assignedCount} de {drafts.length} bolillos asignados.
               </p>
             </div>
           </div>
@@ -108,7 +107,7 @@ export default function TeamsDrawView({
               ) : (
                 <Save className="h-4 w-4 text-orange-400" />
               )}
-              Guardar equipos y delegados
+              Guardar equipos
             </button>
           )}
         </div>
@@ -150,90 +149,29 @@ export default function TeamsDrawView({
               </div>
 
               {isAdmin ? (
-                <div className="space-y-2.5">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                      Nombre del equipo
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={100}
-                      value={slot.real_name || ''}
-                      onChange={(e) =>
-                        updateSlot(
-                          Number(slot.slot_number),
-                          'real_name',
-                          e.target.value,
-                        )
-                      }
-                      placeholder="Ej. Club Deportivo Bolívar"
-                      className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                        Delegado 1
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={slot.delegate_one || ''}
-                        onChange={(e) =>
-                          updateSlot(
-                            Number(slot.slot_number),
-                            'delegate_one',
-                            e.target.value,
-                          )
-                        }
-                        placeholder="Nombre delegado 1"
-                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                        Delegado 2
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={slot.delegate_two || ''}
-                        onChange={(e) =>
-                          updateSlot(
-                            Number(slot.slot_number),
-                            'delegate_two',
-                            e.target.value,
-                          )
-                        }
-                        placeholder="Nombre delegado 2"
-                        className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      />
-                    </div>
-                  </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                    Nombre del equipo
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={slot.real_name || ''}
+                    onChange={(e) =>
+                      updateSlot(
+                        Number(slot.slot_number),
+                        'real_name',
+                        e.target.value,
+                      )
+                    }
+                    placeholder="Ej. Club Deportivo Bolívar"
+                    className="w-full px-3 py-2 text-base sm:text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
                 </div>
               ) : (
-                <div className="space-y-1">
-                  <p className="font-bold text-[#0b1117] text-sm">
-                    {slot.real_name || 'Pendiente de sorteo'}
-                  </p>
-                  {(slot.delegate_one || slot.delegate_two) && (
-                    <div className="flex flex-wrap gap-2 text-xs text-stone-500 pt-0.5">
-                      {slot.delegate_one && (
-                        <span className="inline-flex items-center gap-1">
-                          <UserCheck className="h-3.5 w-3.5 text-orange-600" />
-                          {slot.delegate_one}
-                        </span>
-                      )}
-                      {slot.delegate_two && (
-                        <span className="inline-flex items-center gap-1">
-                          <UserCheck className="h-3.5 w-3.5 text-orange-600" />
-                          {slot.delegate_two}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <p className="font-bold text-[#0b1117] text-sm">
+                  {slot.real_name || 'Pendiente de sorteo'}
+                </p>
               )}
             </div>
           ))}
