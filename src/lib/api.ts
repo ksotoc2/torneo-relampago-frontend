@@ -171,6 +171,55 @@ export const api = {
       true,
     ),
 
+  addManualMatch: (
+    tournamentId: number,
+    dayNumber: number,
+    payload: {
+      homeSlot: number;
+      awaySlot: number;
+      scheduledTime?: string;
+      eventDate?: string | null;
+      label?: string;
+      notes?: string;
+    },
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/days/${dayNumber}/matches`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  drawDayMatches: (
+    tournamentId: number,
+    dayNumber: number,
+    payload: {
+      matchCount: number;
+      startTime?: string;
+      endTime?: string;
+      eventDate?: string | null;
+      label?: string;
+    },
+  ) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/days/${dayNumber}/draw`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      true,
+    ),
+
+  clearDayMatches: (tournamentId: number, dayNumber: number) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/days/${dayNumber}/matches`,
+      { method: 'DELETE' },
+      true,
+    ),
+
+  deleteMatch: (tournamentId: number, matchId: number) =>
+    apiFetch<TournamentDetail>(
+      `/tournaments/${tournamentId}/matches/${matchId}`,
+      { method: 'DELETE' },
+      true,
+    ),
+
   updateTeams: (
     id: number,
     teams: Array<{

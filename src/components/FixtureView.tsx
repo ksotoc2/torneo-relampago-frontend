@@ -4,6 +4,7 @@ import {
   Clock,
   Edit3,
   FileDown,
+  ListPlus,
   Lock,
   Minus,
   Plus,
@@ -11,6 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import DayBuilderModal from './DayBuilderModal';
 import {
   exportFixtureOptionToPdf,
   exportOfficialFixtureToPdf,
@@ -61,6 +63,29 @@ interface FixtureViewProps {
       matchCount: number;
     }>,
   ) => Promise<void>;
+  onAddManualMatch: (
+    dayNumber: number,
+    payload: {
+      homeSlot: number;
+      awaySlot: number;
+      scheduledTime?: string;
+      eventDate?: string | null;
+      label?: string;
+      notes?: string;
+    },
+  ) => Promise<void>;
+  onDrawDayMatches: (
+    dayNumber: number,
+    payload: {
+      matchCount: number;
+      startTime?: string;
+      endTime?: string;
+      eventDate?: string | null;
+      label?: string;
+    },
+  ) => Promise<void>;
+  onClearDayMatches: (dayNumber: number) => Promise<void>;
+  onDeleteMatch: (matchId: number) => Promise<void>;
 }
 
 const STATUS_OPTIONS: Array<{
@@ -93,6 +118,10 @@ export default function FixtureView({
   isAdmin,
   onSaveMatch,
   onApplySchedule,
+  onAddManualMatch,
+  onDrawDayMatches,
+  onClearDayMatches,
+  onDeleteMatch,
 }: FixtureViewProps) {
   const lockedOptions = detail.fixtureOptions.filter((o) => o.is_locked);
   const hasOfficialFixture = detail.matches.length > 0;
@@ -118,6 +147,9 @@ export default function FixtureView({
   const [scheduleDays, setScheduleDays] = useState<ScheduleDayDraft[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [savingSchedule, setSavingSchedule] = useState(false);
+
+  // Admin day-by-day fixture builder modal (manual match or day draw)
+  const [dayBuilderOpen, setDayBuilderOpen] = useState(false);
 
   useEffect(() => {
     if (lockedOptions.length > 0) {
@@ -755,11 +787,19 @@ export default function FixtureView({
             <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
               <button
                 type="button"
+                onClick={() => setDayBuilderOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-[11px] font-extrabold shadow-xs hover:brightness-105 active:scale-95 transition-all"
+              >
+                <ListPlus className="h-3.5 w-3.5" />
+                Armar por día
+              </button>
+              <button
+                type="button"
                 onClick={openScheduleModal}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold shadow-xs hover:bg-slate-800 active:scale-95 transition-all"
               >
                 <CalendarDays className="h-3.5 w-3.5 text-orange-400" />
-                {hasAssignedDays ? 'Editar días y horarios' : 'Programar días y horarios'}
+                {hasAssignedDays ? 'Horarios' : 'Programar días y horarios'}
               </button>
               {hasRealTeams && (
                 <button
@@ -1325,6 +1365,18 @@ export default function FixtureView({
             </form>
           </div>
         </div>
+      )}
+
+      {dayBuilderOpen && (
+        <DayBuilderModal
+          detail={detail}
+          bolilloMode={bolilloMode}
+          onClose={() => setDayBuilderOpen(false)}
+          onAddManualMatch={onAddManualMatch}
+          onDrawDayMatches={onDrawDayMatches}
+          onClearDayMatches={onClearDayMatches}
+          onDeleteMatch={onDeleteMatch}
+        />
       )}
     </div>
   );

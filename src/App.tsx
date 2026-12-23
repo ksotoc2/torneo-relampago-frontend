@@ -251,6 +251,61 @@ export default function App() {
     showToast('Días y horarios programados.');
   };
 
+  const handleAddManualMatch = async (
+    dayNumber: number,
+    payload: {
+      homeSlot: number;
+      awaySlot: number;
+      scheduledTime?: string;
+      eventDate?: string | null;
+      label?: string;
+      notes?: string;
+    },
+  ) => {
+    if (!detail) return;
+    const updated = await api.addManualMatch(
+      detail.tournament.id,
+      dayNumber,
+      payload,
+    );
+    setDetail(updated);
+    showToast(`Partido agregado al Día ${dayNumber}.`);
+  };
+
+  const handleDrawDayMatches = async (
+    dayNumber: number,
+    payload: {
+      matchCount: number;
+      startTime?: string;
+      endTime?: string;
+      eventDate?: string | null;
+      label?: string;
+    },
+  ) => {
+    if (!detail) return;
+    const updated = await api.drawDayMatches(
+      detail.tournament.id,
+      dayNumber,
+      payload,
+    );
+    setDetail(updated);
+    showToast(`Fixture del Día ${dayNumber} sorteado.`);
+  };
+
+  const handleClearDayMatches = async (dayNumber: number) => {
+    if (!detail) return;
+    const updated = await api.clearDayMatches(detail.tournament.id, dayNumber);
+    setDetail(updated);
+    showToast(`Partidos del Día ${dayNumber} eliminados.`);
+  };
+
+  const handleDeleteMatch = async (matchId: number) => {
+    if (!detail) return;
+    const updated = await api.deleteMatch(detail.tournament.id, matchId);
+    setDetail(updated);
+    showToast('Partido eliminado.');
+  };
+
   const handleDeleteTournament = async () => {
     if (!detail) return;
     if (
@@ -503,6 +558,10 @@ export default function App() {
             isAdmin={authState.isAdmin}
             onSaveMatch={handleSaveMatch}
             onApplySchedule={handleApplySchedule}
+            onAddManualMatch={handleAddManualMatch}
+            onDrawDayMatches={handleDrawDayMatches}
+            onClearDayMatches={handleClearDayMatches}
+            onDeleteMatch={handleDeleteMatch}
           />
         ) : authState.isAdmin && activeTab === 'teams' ? (
           <div className="animate-fade-up">
