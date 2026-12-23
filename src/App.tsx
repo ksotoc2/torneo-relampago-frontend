@@ -133,9 +133,10 @@ export default function App() {
     loadTournaments();
   }, [loadTournaments]);
 
-  // Silent real-time polling every 15s so spectators see live match updates automatically
+  // Silent real-time polling every 15s ONLY on live viewing tabs (never disrupt admin edit forms)
   useEffect(() => {
     if (activeId === null) return;
+    if (activeTab !== 'fixture' && activeTab !== 'standings') return;
     const interval = setInterval(async () => {
       if (document.hidden) return;
       try {
@@ -146,7 +147,7 @@ export default function App() {
       }
     }, 15000);
     return () => clearInterval(interval);
-  }, [activeId]);
+  }, [activeId, activeTab]);
 
   const handleSelectTournament = async (id: number) => {
     setActiveId(id);

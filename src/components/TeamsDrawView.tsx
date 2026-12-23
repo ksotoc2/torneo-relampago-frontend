@@ -22,17 +22,26 @@ export default function TeamsDrawView({
   onSaveTeams,
 }: TeamsDrawViewProps) {
   const [drafts, setDrafts] = useState<TeamSlot[]>(detail.teamSlots);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setDrafts(detail.teamSlots);
-  }, [detail.teamSlots]);
+    setIsDirty(false);
+  }, [detail.tournament.id]);
+
+  useEffect(() => {
+    if (!isDirty) {
+      setDrafts(detail.teamSlots);
+    }
+  }, [detail.teamSlots, isDirty]);
 
   const updateSlot = (
     slotNumber: number,
     field: 'real_name' | 'color',
     value: string,
   ) => {
+    setIsDirty(true);
     setDrafts((prev) =>
       prev.map((s) =>
         Number(s.slot_number) === slotNumber ? { ...s, [field]: value } : s,
@@ -53,6 +62,7 @@ export default function TeamsDrawView({
           color: d.color || '#f97316',
         })),
       );
+      setIsDirty(false);
     } finally {
       setSaving(false);
     }
