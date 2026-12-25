@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Ban,
   CalendarDays,
   Clock,
   Edit3,
@@ -8,7 +9,6 @@ import {
   Lock,
   Minus,
   Plus,
-  Radio,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -49,6 +49,10 @@ interface FixtureViewProps {
       scheduledTime?: string;
       homeScore: number | null;
       awayScore: number | null;
+      homeYellowCards?: number;
+      awayYellowCards?: number;
+      homeRedCards?: number;
+      awayRedCards?: number;
       status: MatchStatus;
       notes: string;
     },
@@ -91,26 +95,11 @@ interface FixtureViewProps {
 const STATUS_OPTIONS: Array<{
   value: MatchStatus;
   label: string;
-  isLive: boolean;
 }> = [
-  { value: 'scheduled', label: 'Programado', isLive: false },
-  { value: 'first_half', label: '1.er Tiempo', isLive: true },
-  { value: 'halftime', label: 'Entretiempo', isLive: true },
-  { value: 'second_half', label: '2.do Tiempo', isLive: true },
-  { value: 'played', label: 'Finalizado', isLive: false },
+  { value: 'scheduled', label: 'Pendiente' },
+  { value: 'played', label: 'Finalizado' },
+  { value: 'suspended', label: 'Suspendido' },
 ];
-
-function isLiveStatus(status: MatchStatus): boolean {
-  return (
-    status === 'first_half' ||
-    status === 'halftime' ||
-    status === 'second_half'
-  );
-}
-
-function getStatusLabel(status: MatchStatus): string {
-  return STATUS_OPTIONS.find((s) => s.value === status)?.label || 'Programado';
-}
 
 export default function FixtureView({
   detail,
@@ -132,13 +121,17 @@ export default function FixtureView({
   );
   const [selectedDay, setSelectedDay] = useState<number | 'all'>('all');
 
-  // Admin match edit modal state (Day + Manual Time + Live Status + Score)
+  // Admin match edit modal state (Day + Time + Direct Result + Cards + Suspended)
   const [editingMatch, setEditingMatch] = useState<MatchRecord | null>(null);
   const [matchDay, setMatchDay] = useState<number>(0);
   const [matchTime, setMatchTime] = useState<string>('');
   const [matchStatus, setMatchStatus] = useState<MatchStatus>('scheduled');
   const [homeScore, setHomeScore] = useState('');
   const [awayScore, setAwayScore] = useState('');
+  const [homeYellowCards, setHomeYellowCards] = useState(0);
+  const [awayYellowCards, setAwayYellowCards] = useState(0);
+  const [homeRedCards, setHomeRedCards] = useState(0);
+  const [awayRedCards, setAwayRedCards] = useState(0);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -279,15 +272,32 @@ export default function FixtureView({
     setEditingMatch(m);
     setMatchDay(Number(m.day_number) || 0);
     setMatchTime(m.scheduled_time || '');
-    setMatchStatus(m.status);
+    const normalizedStatus: MatchStatus =
+      m.status === 'suspended'
+        ? 'suspended'
+        : m.status === 'scheduled'
+          ? 'scheduled'
+          : 'played';
+    setMatchStatus(normalizedStatus);
     setHomeScore(m.home_score !== null ? String(m.home_score) : '');
     setAwayScore(m.away_score !== null ? String(m.away_score) : '');
+    setHomeYellowCards(Number(m.home_yellow_cards ?? 0));
+    setAwayYellowCards(Number(m.away_yellow_cards ?? 0));
+    setHomeRedCards(Number(m.home_red_cards ?? 0));
+    setAwayRedCards(Number(m.away_red_cards ?? 0));
     setNotes(m.notes || '');
   };
 
   const handleStatusPick = (nextStatus: MatchStatus) => {
     setMatchStatus(nextStatus);
     if (nextStatus === 'scheduled') {
+      setHomeScore('');
+      setAwayScore('');
+      setHomeYellowCards(0);
+      setAwayYellowCards(0);
+      setHomeRedCards(0);
+      setAwayRedCards(0);
+    } else if (nextStatus === 'suspended') {
       setHomeScore('');
       setAwayScore('');
     } else if (homeScore.trim() === '' && awayScore.trim() === '') {
@@ -304,8 +314,8 @@ export default function FixtureView({
     const base = current.trim() === '' ? 0 : Number(current);
     const next = Math.max(0, (Number.isNaN(base) ? 0 : base) + delta);
     setter(String(next));
-    if (matchStatus === 'scheduled') {
-      setMatchStatus('first_half');
+    if (matchStatus !== 'played') {
+      setMatchStatus('played');
       if (setter === setHomeScore && awayScore.trim() === '') setAwayScore('0');
       if (setter === setAwayScore && homeScore.trim() === '') setHomeScore('0');
     }
@@ -317,23 +327,27 @@ export default function FixtureView({
     setSaving(true);
     try {
       const hs =
-        matchStatus === 'scheduled'
-          ? null
-          : homeScore.trim() === ''
+        matchStatus === 'played'
+          ? homeScore.trim() === ''
             ? 0
-            : Number(homeScore);
+            : Number(homeScore)
+          : null;
       const as =
-        matchStatus === 'scheduled'
-          ? null
-          : awayScore.trim() === ''
+        matchStatus === 'played'
+          ? awayScore.trim() === ''
             ? 0
-            : Number(awayScore);
+            : Number(awayScore)
+          : null;
 
       await onSaveMatch(editingMatch.id, {
         dayNumber: matchDay,
         scheduledTime: matchTime.trim(),
         homeScore: hs,
         awayScore: as,
+        homeYellowCards: matchStatus === 'scheduled' ? 0 : homeYellowCards,
+        awayYellowCards: matchStatus === 'scheduled' ? 0 : awayYellowCards,
+        homeRedCards: matchStatus === 'scheduled' ? 0 : homeRedCards,
+        awayRedCards: matchStatus === 'scheduled' ? 0 : awayRedCards,
         status: matchStatus,
         notes,
       });
@@ -491,7 +505,6 @@ export default function FixtureView({
     }
   };
 
-  const liveMatches = detail.matches.filter((m) => isLiveStatus(m.status));
   const hasRealTeams = detail.teamSlots.some(
     (s) => s.real_name && s.real_name.trim().length > 0,
   );
@@ -502,23 +515,28 @@ export default function FixtureView({
   const dayOptions = Array.from({ length: totalDays }, (_, i) => i + 1);
 
   const renderMatchCard = (m: MatchRecord, idx: number) => {
-    const live = isLiveStatus(m.status);
     const played = m.status === 'played';
+    const suspended = m.status === 'suspended';
     const hasScore =
-      (live || played) && m.home_score !== null && m.away_score !== null;
+      played && m.home_score !== null && m.away_score !== null;
     const homeWon =
       played && hasScore && Number(m.home_score) > Number(m.away_score);
     const awayWon =
       played && hasScore && Number(m.away_score) > Number(m.home_score);
     const timeLabel = m.scheduled_time?.trim() || '';
+    const hy = Number(m.home_yellow_cards ?? 0);
+    const hr = Number(m.home_red_cards ?? 0);
+    const ay = Number(m.away_yellow_cards ?? 0);
+    const ar = Number(m.away_red_cards ?? 0);
+    const hasCards = hy > 0 || hr > 0 || ay > 0 || ar > 0;
 
     return (
       <div
         key={m.id}
         style={{ animationDelay: `${Math.min(idx * 30, 220)}ms` }}
         className={`rounded-2xl bg-white px-3.5 sm:px-4 py-3.5 transition-all duration-200 animate-fade-up ${
-          live
-            ? 'border-2 border-orange-400 shadow-[0_6px_22px_rgba(249,115,22,0.18)]'
+          suspended
+            ? 'border border-red-200 bg-red-50/20 shadow-xs'
             : 'border border-slate-200/80 shadow-xs hover:border-orange-200 hover:shadow-md'
         }`}
       >
@@ -540,10 +558,10 @@ export default function FixtureView({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {live ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
-                <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-                {getStatusLabel(m.status)}
+            {suspended ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold uppercase tracking-wider">
+                <Ban className="h-2.5 w-2.5" />
+                Suspendido
               </span>
             ) : played ? (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider">
@@ -560,7 +578,7 @@ export default function FixtureView({
                 className={`text-xs sm:text-sm text-right truncate ${
                   homeWon
                     ? 'font-extrabold text-slate-950'
-                    : played
+                    : played || suspended
                       ? 'font-medium text-slate-500'
                       : 'font-bold text-slate-900'
                 }`}
@@ -575,14 +593,18 @@ export default function FixtureView({
 
             <div
               className={`px-2.5 py-1 rounded-xl font-display text-xs sm:text-sm font-extrabold text-center tabular-nums shrink-0 ${
-                live
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 min-w-[54px] shadow-xs'
+                suspended
+                  ? 'bg-red-100 text-red-700 text-[11px] uppercase min-w-[54px]'
                   : played && hasScore
                     ? 'bg-slate-900 text-white min-w-[54px]'
                     : 'text-orange-600 uppercase text-[11px] px-1.5'
               }`}
             >
-              {hasScore ? `${m.home_score} - ${m.away_score}` : 'vs'}
+              {suspended
+                ? 'Susp.'
+                : hasScore
+                  ? `${m.home_score} - ${m.away_score}`
+                  : 'vs'}
             </div>
 
             <div className="flex items-center justify-start gap-1.5 min-w-0">
@@ -594,7 +616,7 @@ export default function FixtureView({
                 className={`text-xs sm:text-sm text-left truncate ${
                   awayWon
                     ? 'font-extrabold text-slate-950'
-                    : played
+                    : played || suspended
                       ? 'font-medium text-slate-500'
                       : 'font-bold text-slate-900'
                 }`}
@@ -608,12 +630,48 @@ export default function FixtureView({
             <button
               onClick={() => openScoreModal(m)}
               className="shrink-0 p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-orange-500 hover:text-white active:scale-95 transition-all no-print"
-              title="Editar hora, día, estado en vivo y marcador"
+              title="Registrar resultado, tarjetas o suspender"
             >
               <Edit3 className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
+
+        {hasCards && (
+          <div className="mt-2 pt-1.5 border-t border-slate-100 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[10px] font-bold">
+            <div className="flex items-center justify-end gap-1.5">
+              {hy > 0 && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                  <span className="h-2.5 w-1.5 rounded-[1px] bg-amber-400" />
+                  {hy}
+                </span>
+              )}
+              {hr > 0 && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                  <span className="h-2.5 w-1.5 rounded-[1px] bg-red-500" />
+                  {hr}
+                </span>
+              )}
+            </div>
+            <span className="text-[9px] uppercase tracking-wider text-slate-400">
+              Tarjetas
+            </span>
+            <div className="flex items-center justify-start gap-1.5">
+              {ay > 0 && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                  <span className="h-2.5 w-1.5 rounded-[1px] bg-amber-400" />
+                  {ay}
+                </span>
+              )}
+              {ar > 0 && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                  <span className="h-2.5 w-1.5 rounded-[1px] bg-red-500" />
+                  {ar}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         {m.notes && (
           <p className="text-[11px] text-slate-400 mt-1.5 truncate">
@@ -665,89 +723,6 @@ export default function FixtureView({
 
   return (
     <div className="space-y-5">
-      {/* Live Broadcast Spotlight Banner */}
-      {liveMatches.length > 0 && (
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0a0f18] via-[#171923] to-[#2b1407] text-white p-4 sm:p-5 shadow-[0_12px_32px_rgba(249,115,22,0.22)] border border-orange-500/30 animate-fade-up">
-          <div className="absolute top-0 inset-x-0 h-1 bg-orange-500/20 overflow-hidden">
-            <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-orange-400 to-transparent animate-live-sweep" />
-          </div>
-
-          <div className="flex items-center justify-between mb-3">
-            <div className="inline-flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-85" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500" />
-              </span>
-              <span className="font-display text-xs font-extrabold uppercase tracking-[0.14em] text-orange-400">
-                En Vivo Ahora
-              </span>
-            </div>
-            <span className="text-[11px] text-slate-400">
-              Actualización automática
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {liveMatches.map((m) => (
-              <div
-                key={m.id}
-                className="rounded-2xl bg-white/5 border border-white/10 px-3.5 py-3 space-y-2"
-              >
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 font-extrabold text-orange-300 uppercase tracking-wider">
-                    <Radio className="h-3 w-3 animate-pulse" />
-                    {getStatusLabel(m.status)}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-400">
-                      {Number(m.day_number) > 0 ? `Día ${m.day_number}` : `#${m.global_order}`}
-                      {m.scheduled_time ? ` · ${m.scheduled_time}` : ''}
-                    </span>
-                    {isAdmin && (
-                      <button
-                        onClick={() => openScoreModal(m)}
-                        className="px-2 py-0.5 rounded-lg bg-orange-500 text-slate-950 font-extrabold text-[10px] active:scale-95"
-                      >
-                        Actualizar
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
-                  <div className="flex items-center justify-end gap-2 min-w-0">
-                    <span className="text-sm sm:text-base font-extrabold text-white text-right truncate">
-                      {getTeamLabel(Number(m.home_slot))}
-                    </span>
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0 ring-2 ring-white/20"
-                      style={{
-                        backgroundColor: getTeamColor(Number(m.home_slot)),
-                      }}
-                    />
-                  </div>
-
-                  <div className="px-3.5 py-1 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 font-display text-base sm:text-lg font-extrabold tabular-nums shadow-[0_0_16px_rgba(249,115,22,0.5)]">
-                    {m.home_score ?? 0} - {m.away_score ?? 0}
-                  </div>
-
-                  <div className="flex items-center justify-start gap-2 min-w-0">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0 ring-2 ring-white/20"
-                      style={{
-                        backgroundColor: getTeamColor(Number(m.away_slot)),
-                      }}
-                    />
-                    <span className="text-sm sm:text-base font-extrabold text-white text-left truncate">
-                      {getTeamLabel(Number(m.away_slot))}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Top toolbar: Day filter pills (only if days assigned) + Admin PDF buttons */}
       {(hasAssignedDays || isAdmin) && (
@@ -974,12 +949,12 @@ export default function FixtureView({
                 </div>
               </div>
 
-              {/* 5-state Live Match Status selector */}
+              {/* 3-state direct status selector: Pendiente / Finalizado / Suspendido */}
               <div className="space-y-2">
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500">
                   Estado del partido
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {STATUS_OPTIONS.map((opt) => {
                     const active = matchStatus === opt.value;
                     return (
@@ -989,85 +964,237 @@ export default function FixtureView({
                         onClick={() => handleStatusPick(opt.value)}
                         className={`px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all active:scale-95 flex items-center justify-center gap-1.5 ${
                           active
-                            ? opt.isLive
-                              ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 shadow-sm'
-                              : 'bg-slate-900 text-white'
+                            ? opt.value === 'suspended'
+                              ? 'bg-red-600 text-white shadow-sm'
+                              : opt.value === 'played'
+                                ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 shadow-sm'
+                                : 'bg-slate-900 text-white'
                             : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        {opt.isLive && active && (
-                          <span className="h-2 w-2 rounded-full bg-slate-950 animate-ping" />
-                        )}
+                        {opt.value === 'suspended' && <Ban className="h-3.5 w-3.5" />}
                         {opt.label}
                       </button>
                     );
                   })}
                 </div>
+                {matchStatus === 'suspended' && (
+                  <p className="text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                    El partido se contará como jugado (PJ +1), pero no sumará puntos ni goles a ningún equipo.
+                  </p>
+                )}
               </div>
 
-              {/* Score Steppers */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700 text-center truncate">
-                    {getTeamLabel(Number(editingMatch.home_slot))}
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => bumpScore(homeScore, setHomeScore, -1)}
-                      className="h-12 w-11 rounded-xl bg-slate-100 flex items-center justify-center active:bg-slate-200"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={homeScore}
-                      onChange={(e) =>
-                        setHomeScore(e.target.value.replace(/\D/g, '').slice(0, 3))
-                      }
-                      placeholder="0"
-                      className="w-full h-12 text-center font-display text-2xl font-extrabold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => bumpScore(homeScore, setHomeScore, 1)}
-                      className="h-12 w-11 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center active:bg-orange-200"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+              {/* Direct Score Steppers (hidden when suspended) */}
+              {matchStatus !== 'suspended' && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-700 text-center truncate">
+                      {getTeamLabel(Number(editingMatch.home_slot))}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => bumpScore(homeScore, setHomeScore, -1)}
+                        className="h-12 w-11 rounded-xl bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={homeScore}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, '').slice(0, 3);
+                          setHomeScore(v);
+                          if (v !== '' && matchStatus !== 'played') {
+                            setMatchStatus('played');
+                            if (awayScore.trim() === '') setAwayScore('0');
+                          }
+                        }}
+                        placeholder="0"
+                        className="w-full h-12 text-center font-display text-2xl font-extrabold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => bumpScore(homeScore, setHomeScore, 1)}
+                        className="h-12 w-11 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center active:bg-orange-200"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-700 text-center truncate">
+                      {getTeamLabel(Number(editingMatch.away_slot))}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => bumpScore(awayScore, setAwayScore, -1)}
+                        className="h-12 w-11 rounded-xl bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={awayScore}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, '').slice(0, 3);
+                          setAwayScore(v);
+                          if (v !== '' && matchStatus !== 'played') {
+                            setMatchStatus('played');
+                            if (homeScore.trim() === '') setHomeScore('0');
+                          }
+                        }}
+                        placeholder="0"
+                        className="w-full h-12 text-center font-display text-2xl font-extrabold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => bumpScore(awayScore, setAwayScore, 1)}
+                        className="h-12 w-11 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center active:bg-orange-200"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-700 text-center truncate">
-                    {getTeamLabel(Number(editingMatch.away_slot))}
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => bumpScore(awayScore, setAwayScore, -1)}
-                      className="h-12 w-11 rounded-xl bg-slate-100 flex items-center justify-center active:bg-slate-200"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={awayScore}
-                      onChange={(e) =>
-                        setAwayScore(e.target.value.replace(/\D/g, '').slice(0, 3))
-                      }
-                      placeholder="0"
-                      className="w-full h-12 text-center font-display text-2xl font-extrabold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => bumpScore(awayScore, setAwayScore, 1)}
-                      className="h-12 w-11 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center active:bg-orange-200"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+              {/* Yellow & Red Cards Steppers */}
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-3">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Tarjetas del partido
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {/* Home cards */}
+                  <div className="space-y-2 bg-white rounded-xl border border-slate-200/80 p-2.5">
+                    <p className="text-[11px] font-bold text-slate-700 text-center truncate">
+                      {getTeamLabel(Number(editingMatch.home_slot))}
+                    </p>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
+                        <span className="h-3 w-2 rounded-[2px] bg-amber-400" />
+                        TA
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setHomeYellowCards((c) => Math.max(0, c - 1))}
+                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
+                          {homeYellowCards}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHomeYellowCards((c) => c + 1);
+                            if (matchStatus === 'scheduled') handleStatusPick('played');
+                          }}
+                          className="h-7 w-7 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center active:bg-amber-200"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700">
+                        <span className="h-3 w-2 rounded-[2px] bg-red-500" />
+                        TR
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setHomeRedCards((c) => Math.max(0, c - 1))}
+                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
+                          {homeRedCards}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHomeRedCards((c) => c + 1);
+                            if (matchStatus === 'scheduled') handleStatusPick('played');
+                          }}
+                          className="h-7 w-7 rounded-lg bg-red-100 text-red-700 flex items-center justify-center active:bg-red-200"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Away cards */}
+                  <div className="space-y-2 bg-white rounded-xl border border-slate-200/80 p-2.5">
+                    <p className="text-[11px] font-bold text-slate-700 text-center truncate">
+                      {getTeamLabel(Number(editingMatch.away_slot))}
+                    </p>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
+                        <span className="h-3 w-2 rounded-[2px] bg-amber-400" />
+                        TA
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setAwayYellowCards((c) => Math.max(0, c - 1))}
+                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
+                          {awayYellowCards}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAwayYellowCards((c) => c + 1);
+                            if (matchStatus === 'scheduled') handleStatusPick('played');
+                          }}
+                          className="h-7 w-7 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center active:bg-amber-200"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700">
+                        <span className="h-3 w-2 rounded-[2px] bg-red-500" />
+                        TR
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setAwayRedCards((c) => Math.max(0, c - 1))}
+                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
+                          {awayRedCards}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAwayRedCards((c) => c + 1);
+                            if (matchStatus === 'scheduled') handleStatusPick('played');
+                          }}
+                          className="h-7 w-7 rounded-lg bg-red-100 text-red-700 flex items-center justify-center active:bg-red-200"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

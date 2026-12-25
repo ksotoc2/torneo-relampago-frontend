@@ -10,18 +10,9 @@ export default function StandingsView({
   detail,
   bolilloMode,
 }: StandingsViewProps) {
-  const playedMatches = detail.matches.filter((m) => m.status === 'played').length;
-  const liveTeamSlots = new Set<number>();
-  for (const m of detail.matches) {
-    if (
-      m.status === 'first_half' ||
-      m.status === 'halftime' ||
-      m.status === 'second_half'
-    ) {
-      liveTeamSlots.add(Number(m.home_slot));
-      liveTeamSlots.add(Number(m.away_slot));
-    }
-  }
+  const finishedMatches = detail.matches.filter(
+    (m) => m.status === 'played' || m.status === 'suspended',
+  ).length;
 
   return (
     <section className="space-y-3 animate-fade-up">
@@ -33,13 +24,13 @@ export default function StandingsView({
           </h2>
         </div>
         <span className="text-[11px] font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full">
-          {playedMatches}/{detail.matches.length} finalizados
+          {finishedMatches}/{detail.matches.length} jugados
         </span>
       </div>
 
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[430px]">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[600px]">
             <thead>
               <tr className="bg-[#0b1117] text-[10px] font-extrabold text-slate-300 uppercase tracking-wider">
                 <th className="py-3.5 pl-3.5 pr-2 text-center w-10 sticky left-0 bg-[#0b1117] z-10">
@@ -48,12 +39,46 @@ export default function StandingsView({
                 <th className="py-3.5 px-2 sticky left-10 bg-[#0b1117] z-10">
                   Equipo
                 </th>
-                <th className="py-3.5 px-2 text-center">PJ</th>
-                <th className="py-3.5 px-2 text-center">G</th>
-                <th className="py-3.5 px-2 text-center">E</th>
-                <th className="py-3.5 px-2 text-center">P</th>
-                <th className="py-3.5 px-2 text-center">DG</th>
-                <th className="py-3.5 pl-2 pr-4 text-center text-orange-400">
+                <th className="py-3.5 px-1.5 text-center" title="Partidos Jugados">
+                  PJ
+                </th>
+                <th className="py-3.5 px-1.5 text-center" title="Victorias">
+                  V
+                </th>
+                <th className="py-3.5 px-1.5 text-center" title="Derrotas">
+                  D
+                </th>
+                <th className="py-3.5 px-1.5 text-center" title="Empates">
+                  E
+                </th>
+                <th className="py-3.5 px-1.5 text-center" title="Goles a Favor">
+                  GF
+                </th>
+                <th className="py-3.5 px-1.5 text-center" title="Goles en Contra">
+                  GC
+                </th>
+                <th className="py-3.5 px-1.5 text-center" title="Diferencia de Gol">
+                  DG
+                </th>
+                <th
+                  className="py-3.5 px-1.5 text-center text-amber-300"
+                  title="Tarjetas Amarillas"
+                >
+                  <span className="inline-flex items-center justify-center gap-1">
+                    <span className="inline-block h-3 w-2 rounded-[2px] bg-amber-400" />
+                    TA
+                  </span>
+                </th>
+                <th
+                  className="py-3.5 px-1.5 text-center text-red-400"
+                  title="Tarjetas Rojas"
+                >
+                  <span className="inline-flex items-center justify-center gap-1">
+                    <span className="inline-block h-3 w-2 rounded-[2px] bg-red-500" />
+                    TR
+                  </span>
+                </th>
+                <th className="py-3.5 pl-1.5 pr-4 text-center text-orange-400" title="Puntos">
                   Pts
                 </th>
               </tr>
@@ -65,8 +90,9 @@ export default function StandingsView({
                     ? row.placeholderName
                     : row.realName;
                 const isFirst = idx === 0 && row.played > 0;
-                const isLive = liveTeamSlots.has(row.slotNumber);
                 const rowBg = isFirst ? 'bg-orange-50/50' : 'bg-white';
+                const yellow = Number(row.yellowCards ?? 0);
+                const red = Number(row.redCards ?? 0);
 
                 return (
                   <tr
@@ -92,7 +118,7 @@ export default function StandingsView({
                       </span>
                     </td>
                     <td
-                      className={`py-3.5 px-2 sticky left-10 z-10 max-w-[175px] ${rowBg}`}
+                      className={`py-3.5 px-2 sticky left-10 z-10 max-w-[155px] ${rowBg}`}
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -102,30 +128,48 @@ export default function StandingsView({
                         <span className="font-bold text-slate-900 truncate">
                           {label}
                         </span>
-                        {isLive && (
-                          <span
-                            title="Jugando ahora"
-                            className="h-2 w-2 rounded-full bg-orange-500 animate-ping shrink-0"
-                          />
-                        )}
                       </div>
                     </td>
-                    <td className="py-3.5 px-2 text-center tabular-nums text-slate-600 font-medium">
+                    <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-600 font-medium">
                       {row.played}
                     </td>
-                    <td className="py-3.5 px-2 text-center tabular-nums text-slate-800 font-bold">
+                    <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-800 font-bold">
                       {row.won}
                     </td>
-                    <td className="py-3.5 px-2 text-center tabular-nums text-slate-500">
-                      {row.drawn}
-                    </td>
-                    <td className="py-3.5 px-2 text-center tabular-nums text-slate-500">
+                    <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-500">
                       {row.lost}
                     </td>
-                    <td className="py-3.5 px-2 text-center tabular-nums font-semibold text-slate-700">
+                    <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-500">
+                      {row.drawn}
+                    </td>
+                    <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-600">
+                      {row.goalsFor}
+                    </td>
+                    <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-600">
+                      {row.goalsAgainst}
+                    </td>
+                    <td className="py-3.5 px-1.5 text-center tabular-nums font-semibold text-slate-700">
                       {row.goalDiff > 0 ? `+${row.goalDiff}` : row.goalDiff}
                     </td>
-                    <td className="py-3.5 pl-2 pr-4 text-center font-display tabular-nums font-extrabold text-orange-600 text-base">
+                    <td className="py-3.5 px-1.5 text-center tabular-nums">
+                      {yellow > 0 ? (
+                        <span className="inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-xs">
+                          {yellow}
+                        </span>
+                      ) : (
+                        <span className="text-slate-300">0</span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-1.5 text-center tabular-nums">
+                      {red > 0 ? (
+                        <span className="inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 font-extrabold text-xs">
+                          {red}
+                        </span>
+                      ) : (
+                        <span className="text-slate-300">0</span>
+                      )}
+                    </td>
+                    <td className="py-3.5 pl-1.5 pr-4 text-center font-display tabular-nums font-extrabold text-orange-600 text-base">
                       {row.points}
                     </td>
                   </tr>

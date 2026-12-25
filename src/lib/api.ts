@@ -244,7 +244,17 @@ export const api = {
       scheduledTime?: string;
       homeScore?: number | null;
       awayScore?: number | null;
-      status?: 'scheduled' | 'first_half' | 'halftime' | 'second_half' | 'played';
+      homeYellowCards?: number;
+      awayYellowCards?: number;
+      homeRedCards?: number;
+      awayRedCards?: number;
+      status?:
+        | 'scheduled'
+        | 'first_half'
+        | 'halftime'
+        | 'second_half'
+        | 'played'
+        | 'suspended';
       notes?: string;
     },
   ) =>

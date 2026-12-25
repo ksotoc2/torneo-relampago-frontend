@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Loader2,
   LogOut,
-  Radio,
   Shield,
   SlidersHorizontal,
   Trophy,
@@ -222,6 +221,10 @@ export default function App() {
       scheduledTime?: string;
       homeScore: number | null;
       awayScore: number | null;
+      homeYellowCards?: number;
+      awayYellowCards?: number;
+      homeRedCards?: number;
+      awayRedCards?: number;
       status: MatchStatus;
       notes: string;
     },
@@ -321,14 +324,6 @@ export default function App() {
     await loadTournaments();
   };
 
-  const liveMatchesCount =
-    detail?.matches.filter(
-      (m) =>
-        m.status === 'first_half' ||
-        m.status === 'halftime' ||
-        m.status === 'second_half',
-    ).length ?? 0;
-
   const navItems: Array<{
     id: ActiveTab;
     label: string;
@@ -369,23 +364,9 @@ export default function App() {
                   alt="Emblema del campeonato"
                   className="h-12 w-12 sm:h-13 sm:w-13 rounded-2xl object-cover ring-2 ring-orange-500/70 shadow-[0_0_20px_rgba(249,115,22,0.45)] transition-transform duration-300 hover:scale-105"
                 />
-                {liveMatchesCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-85" />
-                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-orange-500 border-2 border-[#0b1117]" />
-                  </span>
-                )}
               </div>
 
               <div className="min-w-0">
-                {liveMatchesCount > 0 && (
-                  <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-[10px] font-extrabold uppercase tracking-wider">
-                      <Radio className="h-2.5 w-2.5 animate-pulse" />
-                      {liveMatchesCount} en vivo
-                    </span>
-                  </div>
-                )}
                 <h1 className="font-display text-lg sm:text-xl font-bold leading-tight tracking-tight truncate">
                   {detail?.tournament.name || 'Campeonato Relámpago'}
                 </h1>

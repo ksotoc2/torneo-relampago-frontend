@@ -68,7 +68,8 @@ export type MatchStatus =
   | 'first_half'
   | 'halftime'
   | 'second_half'
-  | 'played';
+  | 'played'
+  | 'suspended';
 
 export interface MatchRecord {
   id: number;
@@ -81,6 +82,10 @@ export interface MatchRecord {
   away_slot: number;
   home_score: number | null;
   away_score: number | null;
+  home_yellow_cards?: number;
+  away_yellow_cards?: number;
+  home_red_cards?: number;
+  away_red_cards?: number;
   status: MatchStatus;
   notes: string;
 }
@@ -146,6 +151,8 @@ export interface StandingRow {
   goalsFor: number;
   goalsAgainst: number;
   goalDiff: number;
+  yellowCards: number;
+  redCards: number;
   points: number;
 }
 

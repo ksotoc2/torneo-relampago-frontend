@@ -72,7 +72,9 @@ export default function DayBuilderModal({
     if (prevMatches.length === 0) {
       return `Primero debes armar y finalizar los partidos del Día ${prevDay}.`;
     }
-    const unfinished = prevMatches.filter((m) => m.status !== 'played').length;
+    const unfinished = prevMatches.filter(
+      (m) => m.status !== 'played' && m.status !== 'suspended',
+    ).length;
     if (unfinished > 0) {
       return `Faltan finalizar ${unfinished} partido(s) del Día ${prevDay} para habilitar el Día ${d}.`;
     }
@@ -90,7 +92,9 @@ export default function DayBuilderModal({
       const locked =
         d > 1 &&
         (prevMatches.length === 0 ||
-          prevMatches.some((m) => m.status !== 'played'));
+          prevMatches.some(
+            (m) => m.status !== 'played' && m.status !== 'suspended',
+          ));
       if (locked) break;
       latestUnlocked = d;
       const cnt = detail.matches.filter((m) => Number(m.day_number) === d).length;
