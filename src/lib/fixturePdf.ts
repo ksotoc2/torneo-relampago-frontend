@@ -524,3 +524,213 @@ export function exportOfficialFixtureToPdf(
     includeAssignedTeams,
   });
 }
+
+export function exportStandingsToPdf(
+  detail: {
+    tournament: TournamentSummary;
+    matches: MatchRecord[];
+    standings: Array<{
+      slotNumber: number;
+      placeholderName: string;
+      realName: string | null;
+      played: number;
+      won: number;
+      drawn: number;
+      lost: number;
+      suspended?: number;
+      goalsFor: number;
+      goalsAgainst: number;
+      goalDiff: number;
+      points: number;
+    }>;
+  },
+  bolilloMode: boolean,
+): void {
+  const { tournament, matches, standings } = detail;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 12;
+  const contentW = pageW - marginX * 2;
+
+  const ACCENT: [number, number, number] = [234, 88, 12]; // #ea580c orange-600
+  const INK: [number, number, number] = [17, 24, 39];
+  const MUTED: [number, number, number] = [107, 114, 128];
+  const LINE: [number, number, number] = [214, 211, 209];
+
+  let y = 13;
+
+  // Tournament Name
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14.5);
+  doc.setTextColor(...INK);
+  doc.text(fitText(doc, tournament.name, contentW), marginX, y);
+
+  y += 5;
+  const finishedMatches = matches.filter(
+    (m) => m.status === 'played' || m.status === 'suspended',
+  ).length;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...MUTED);
+  doc.text(
+    `Tabla de Posiciones  ·  ${standings.length} equipos  ·  ${finishedMatches}/${matches.length} partidos jugados`,
+    marginX,
+    y,
+  );
+
+  const orgSector = (tournament.organizer_sector || '').trim();
+  const orgDel1 = (tournament.organizer_delegate_one || '').trim();
+  const orgDel2 = (tournament.organizer_delegate_two || '').trim();
+
+  if (orgSector) {
+    y += 4.2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...INK);
+    doc.text(fitText(doc, `Organiza: ${orgSector}`, contentW), marginX, y);
+  }
+  if (orgDel1) {
+    y += 3.6;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(...MUTED);
+    doc.text(fitText(doc, `Delegado 1: ${orgDel1}`, contentW), marginX, y);
+  }
+  if (orgDel2) {
+    y += 3.6;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(...MUTED);
+    doc.text(fitText(doc, `Delegado 2: ${orgDel2}`, contentW), marginX, y);
+  }
+
+  // Subtle orange accent rule
+  y += 3.5;
+  doc.setDrawColor(...ACCENT);
+  doc.setLineWidth(0.6);
+  doc.line(marginX, y, pageW - marginX, y);
+  y += 7;
+
+  // Table column layout (total width = 186mm on A4 with 12mm margins)
+  const cols: Array<{
+    key: string;
+    label: string;
+    w: number;
+    align: 'left' | 'center';
+  }> = [
+    { key: 'pos', label: '#', w: 10, align: 'center' },
+    { key: 'team', label: 'EQUIPO', w: 66, align: 'left' },
+    { key: 'pj', label: 'PJ', w: 11, align: 'center' },
+    { key: 'v', label: 'V', w: 11, align: 'center' },
+    { key: 'd', label: 'D', w: 11, align: 'center' },
+    { key: 'e', label: 'E', w: 11, align: 'center' },
+    { key: 'ps', label: 'PS', w: 11, align: 'center' },
+    { key: 'gf', label: 'GF', w: 12, align: 'center' },
+    { key: 'gc', label: 'GC', w: 12, align: 'center' },
+    { key: 'dg', label: 'DG', w: 13, align: 'center' },
+    { key: 'pts', label: 'PUNTOS', w: 18, align: 'center' },
+  ];
+
+  // Header row (minimalist, no heavy background)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.2);
+  let x = marginX;
+  for (const col of cols) {
+    doc.setTextColor(...(col.key === 'pts' ? ACCENT : INK));
+    const tx = col.align === 'center' ? x + col.w / 2 : x + 1;
+    doc.text(col.label, tx, y, { align: col.align });
+    x += col.w;
+  }
+
+  y += 2.2;
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(0.35);
+  doc.line(marginX, y, pageW - marginX, y);
+
+  // Dynamically size row height so even 24 teams fit comfortably on 1 page
+  const legendReserve = 24;
+  const availableH = pageH - y - legendReserve - 10;
+  const rowH = Math.min(9, Math.max(5.8, availableH / Math.max(1, standings.length)));
+  const fontSize = rowH >= 7.5 ? 9 : 7.8;
+
+  for (let i = 0; i < standings.length; i++) {
+    const row = standings[i];
+    const rowBaseline = y + rowH * 0.68;
+    const teamName =
+      bolilloMode || !row.realName ? row.placeholderName : row.realName;
+    const suspended = Number(row.suspended ?? 0);
+
+    const values: Record<string, string> = {
+      pos: String(i + 1),
+      team: fitText(doc, teamName, cols[1].w - 3),
+      pj: String(row.played),
+      v: String(row.won),
+      d: String(row.lost),
+      e: String(row.drawn),
+      ps: String(suspended),
+      gf: String(row.goalsFor),
+      gc: String(row.goalsAgainst),
+      dg: row.goalDiff > 0 ? `+${row.goalDiff}` : String(row.goalDiff),
+      pts: String(row.points),
+    };
+
+    let cx = marginX;
+    for (const col of cols) {
+      const isBold = col.key === 'pos' || col.key === 'team' || col.key === 'pts';
+      doc.setFont('helvetica', isBold ? 'bold' : 'normal');
+      doc.setFontSize(col.key === 'pts' ? fontSize + 0.5 : fontSize);
+      doc.setTextColor(
+        ...(col.key === 'pts'
+          ? ACCENT
+          : col.key === 'pos' && i === 0
+            ? ACCENT
+            : INK),
+      );
+      const tx = col.align === 'center' ? cx + col.w / 2 : cx + 1;
+      doc.text(values[col.key], tx, rowBaseline, { align: col.align });
+      cx += col.w;
+    }
+
+    y += rowH;
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.2);
+    doc.line(marginX, y, pageW - marginX, y);
+  }
+
+  // Abbreviations Legend
+  y += 7;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.8);
+  doc.setTextColor(...INK);
+  doc.text('REFERENCIA DE SIGLAS', marginX, y);
+
+  y += 4.5;
+  const legendLines = [
+    ['PJ -> Partidos Jugados', 'V -> Victorias', 'D -> Derrotas', 'E -> Empates'],
+    [
+      'PS -> Partidos Suspendidos',
+      'GF -> Goles a Favor',
+      'GC -> Goles en Contra',
+      'DG -> Diferencia de Gol',
+    ],
+  ];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.6);
+  doc.setTextColor(...MUTED);
+  const colStep = contentW / 4;
+  for (const line of legendLines) {
+    line.forEach((txt, idx) => {
+      doc.text(txt, marginX + idx * colStep, y);
+    });
+    y += 4;
+  }
+
+  const slug = slugify(tournament.name) || 'campeonato';
+  doc.save(`${slug}-posiciones.pdf`);
+}

@@ -557,6 +557,7 @@ export default function App() {
           <StandingsView
             detail={detail}
             bolilloMode={authState.isAdmin ? bolilloMode : false}
+            isAdmin={authState.isAdmin}
           />
         )}
       </main>

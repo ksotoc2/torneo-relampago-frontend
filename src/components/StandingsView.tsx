@@ -1,9 +1,11 @@
-import { Trophy } from 'lucide-react';
+import { FileDown, Printer, Trophy } from 'lucide-react';
+import { exportStandingsToPdf } from '../lib/fixturePdf';
 import type { TournamentDetail } from '../types/tournament';
 
 interface StandingsViewProps {
   detail: TournamentDetail;
   bolilloMode: boolean;
+  isAdmin: boolean;
 }
 
 const LEGEND_ITEMS: Array<{ code: string; label: string }> = [
@@ -20,6 +22,7 @@ const LEGEND_ITEMS: Array<{ code: string; label: string }> = [
 export default function StandingsView({
   detail,
   bolilloMode,
+  isAdmin,
 }: StandingsViewProps) {
   const finishedMatches = detail.matches.filter(
     (m) => m.status === 'played' || m.status === 'suspended',
@@ -27,16 +30,37 @@ export default function StandingsView({
 
   return (
     <section className="space-y-3 animate-fade-up">
-      <div className="flex items-center justify-between px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
           <Trophy className="h-4 w-4 text-orange-500" />
           <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-slate-800">
             Tabla de Posiciones
           </h2>
+          <span className="text-[11px] font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full">
+            {finishedMatches}/{detail.matches.length} jugados
+          </span>
         </div>
-        <span className="text-[11px] font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full">
-          {finishedMatches}/{detail.matches.length} jugados
-        </span>
+
+        {isAdmin && (
+          <div className="flex items-center gap-1.5 no-print">
+            <button
+              type="button"
+              onClick={() => exportStandingsToPdf(detail, bolilloMode)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 text-[11px] font-extrabold shadow-xs active:scale-95 transition-transform"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold shadow-xs active:scale-95 transition-transform"
+            >
+              <Printer className="h-3.5 w-3.5 text-orange-500" />
+              Imprimir
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden">
