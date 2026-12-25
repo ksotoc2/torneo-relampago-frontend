@@ -121,17 +121,13 @@ export default function FixtureView({
   );
   const [selectedDay, setSelectedDay] = useState<number | 'all'>('all');
 
-  // Admin match edit modal state (Day + Time + Direct Result + Cards + Suspended)
+  // Admin match edit modal state (Day + Time + Direct Result + Suspended)
   const [editingMatch, setEditingMatch] = useState<MatchRecord | null>(null);
   const [matchDay, setMatchDay] = useState<number>(0);
   const [matchTime, setMatchTime] = useState<string>('');
   const [matchStatus, setMatchStatus] = useState<MatchStatus>('scheduled');
   const [homeScore, setHomeScore] = useState('');
   const [awayScore, setAwayScore] = useState('');
-  const [homeYellowCards, setHomeYellowCards] = useState(0);
-  const [awayYellowCards, setAwayYellowCards] = useState(0);
-  const [homeRedCards, setHomeRedCards] = useState(0);
-  const [awayRedCards, setAwayRedCards] = useState(0);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -281,23 +277,12 @@ export default function FixtureView({
     setMatchStatus(normalizedStatus);
     setHomeScore(m.home_score !== null ? String(m.home_score) : '');
     setAwayScore(m.away_score !== null ? String(m.away_score) : '');
-    setHomeYellowCards(Number(m.home_yellow_cards ?? 0));
-    setAwayYellowCards(Number(m.away_yellow_cards ?? 0));
-    setHomeRedCards(Number(m.home_red_cards ?? 0));
-    setAwayRedCards(Number(m.away_red_cards ?? 0));
     setNotes(m.notes || '');
   };
 
   const handleStatusPick = (nextStatus: MatchStatus) => {
     setMatchStatus(nextStatus);
-    if (nextStatus === 'scheduled') {
-      setHomeScore('');
-      setAwayScore('');
-      setHomeYellowCards(0);
-      setAwayYellowCards(0);
-      setHomeRedCards(0);
-      setAwayRedCards(0);
-    } else if (nextStatus === 'suspended') {
+    if (nextStatus === 'scheduled' || nextStatus === 'suspended') {
       setHomeScore('');
       setAwayScore('');
     } else if (homeScore.trim() === '' && awayScore.trim() === '') {
@@ -344,10 +329,6 @@ export default function FixtureView({
         scheduledTime: matchTime.trim(),
         homeScore: hs,
         awayScore: as,
-        homeYellowCards: matchStatus === 'scheduled' ? 0 : homeYellowCards,
-        awayYellowCards: matchStatus === 'scheduled' ? 0 : awayYellowCards,
-        homeRedCards: matchStatus === 'scheduled' ? 0 : homeRedCards,
-        awayRedCards: matchStatus === 'scheduled' ? 0 : awayRedCards,
         status: matchStatus,
         notes,
       });
@@ -524,11 +505,6 @@ export default function FixtureView({
     const awayWon =
       played && hasScore && Number(m.away_score) > Number(m.home_score);
     const timeLabel = m.scheduled_time?.trim() || '';
-    const hy = Number(m.home_yellow_cards ?? 0);
-    const hr = Number(m.home_red_cards ?? 0);
-    const ay = Number(m.away_yellow_cards ?? 0);
-    const ar = Number(m.away_red_cards ?? 0);
-    const hasCards = hy > 0 || hr > 0 || ay > 0 || ar > 0;
 
     return (
       <div
@@ -630,48 +606,12 @@ export default function FixtureView({
             <button
               onClick={() => openScoreModal(m)}
               className="shrink-0 p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-orange-500 hover:text-white active:scale-95 transition-all no-print"
-              title="Registrar resultado, tarjetas o suspender"
+              title="Registrar resultado o suspender"
             >
               <Edit3 className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
-
-        {hasCards && (
-          <div className="mt-2 pt-1.5 border-t border-slate-100 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[10px] font-bold">
-            <div className="flex items-center justify-end gap-1.5">
-              {hy > 0 && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
-                  <span className="h-2.5 w-1.5 rounded-[1px] bg-amber-400" />
-                  {hy}
-                </span>
-              )}
-              {hr > 0 && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700">
-                  <span className="h-2.5 w-1.5 rounded-[1px] bg-red-500" />
-                  {hr}
-                </span>
-              )}
-            </div>
-            <span className="text-[9px] uppercase tracking-wider text-slate-400">
-              Tarjetas
-            </span>
-            <div className="flex items-center justify-start gap-1.5">
-              {ay > 0 && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
-                  <span className="h-2.5 w-1.5 rounded-[1px] bg-amber-400" />
-                  {ay}
-                </span>
-              )}
-              {ar > 0 && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700">
-                  <span className="h-2.5 w-1.5 rounded-[1px] bg-red-500" />
-                  {ar}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
 
         {m.notes && (
           <p className="text-[11px] text-slate-400 mt-1.5 truncate">
@@ -1063,141 +1003,6 @@ export default function FixtureView({
                   </div>
                 </div>
               )}
-
-              {/* Yellow & Red Cards Steppers */}
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-3">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Tarjetas del partido
-                </p>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {/* Home cards */}
-                  <div className="space-y-2 bg-white rounded-xl border border-slate-200/80 p-2.5">
-                    <p className="text-[11px] font-bold text-slate-700 text-center truncate">
-                      {getTeamLabel(Number(editingMatch.home_slot))}
-                    </p>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
-                        <span className="h-3 w-2 rounded-[2px] bg-amber-400" />
-                        TA
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setHomeYellowCards((c) => Math.max(0, c - 1))}
-                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
-                        >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
-                          {homeYellowCards}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHomeYellowCards((c) => c + 1);
-                            if (matchStatus === 'scheduled') handleStatusPick('played');
-                          }}
-                          className="h-7 w-7 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center active:bg-amber-200"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700">
-                        <span className="h-3 w-2 rounded-[2px] bg-red-500" />
-                        TR
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setHomeRedCards((c) => Math.max(0, c - 1))}
-                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
-                        >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
-                          {homeRedCards}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHomeRedCards((c) => c + 1);
-                            if (matchStatus === 'scheduled') handleStatusPick('played');
-                          }}
-                          className="h-7 w-7 rounded-lg bg-red-100 text-red-700 flex items-center justify-center active:bg-red-200"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Away cards */}
-                  <div className="space-y-2 bg-white rounded-xl border border-slate-200/80 p-2.5">
-                    <p className="text-[11px] font-bold text-slate-700 text-center truncate">
-                      {getTeamLabel(Number(editingMatch.away_slot))}
-                    </p>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
-                        <span className="h-3 w-2 rounded-[2px] bg-amber-400" />
-                        TA
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setAwayYellowCards((c) => Math.max(0, c - 1))}
-                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
-                        >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
-                          {awayYellowCards}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAwayYellowCards((c) => c + 1);
-                            if (matchStatus === 'scheduled') handleStatusPick('played');
-                          }}
-                          className="h-7 w-7 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center active:bg-amber-200"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-700">
-                        <span className="h-3 w-2 rounded-[2px] bg-red-500" />
-                        TR
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setAwayRedCards((c) => Math.max(0, c - 1))}
-                          className="h-7 w-7 rounded-lg bg-slate-100 flex items-center justify-center active:bg-slate-200"
-                        >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="font-display text-sm font-extrabold w-5 text-center tabular-nums">
-                          {awayRedCards}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAwayRedCards((c) => c + 1);
-                            if (matchStatus === 'scheduled') handleStatusPick('played');
-                          }}
-                          className="h-7 w-7 rounded-lg bg-red-100 text-red-700 flex items-center justify-center active:bg-red-200"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">
