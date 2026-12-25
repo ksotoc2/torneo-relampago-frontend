@@ -146,9 +146,6 @@ export default function StandingsView({
           </table>
         </div>
       </div>
-      <p className="text-[11px] text-slate-400 text-center sm:hidden">
-        Desliza horizontalmente para ver PJ, V, D, E, GF, GC y DG
-      </p>
     </section>
   );
 }
