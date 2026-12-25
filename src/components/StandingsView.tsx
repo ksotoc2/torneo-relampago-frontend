@@ -78,8 +78,11 @@ export default function StandingsView({
                     TR
                   </span>
                 </th>
-                <th className="py-3.5 pl-1.5 pr-4 text-center text-orange-400" title="Puntos">
-                  Pts
+                <th
+                  className="py-3.5 pl-2 pr-3.5 text-center text-orange-400 sticky right-0 bg-[#0b1117] z-10 border-l border-white/10"
+                  title="Puntos"
+                >
+                  Puntos
                 </th>
               </tr>
             </thead>
@@ -90,7 +93,7 @@ export default function StandingsView({
                     ? row.placeholderName
                     : row.realName;
                 const isFirst = idx === 0 && row.played > 0;
-                const rowBg = isFirst ? 'bg-orange-50/50' : 'bg-white';
+                const rowBg = isFirst ? 'bg-orange-50' : 'bg-white';
                 const yellow = Number(row.yellowCards ?? 0);
                 const red = Number(row.redCards ?? 0);
 
@@ -118,7 +121,7 @@ export default function StandingsView({
                       </span>
                     </td>
                     <td
-                      className={`py-3.5 px-2 sticky left-10 z-10 max-w-[155px] ${rowBg}`}
+                      className={`py-3.5 px-2 sticky left-10 z-10 max-w-[135px] sm:max-w-[165px] ${rowBg}`}
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -169,7 +172,9 @@ export default function StandingsView({
                         <span className="text-slate-300">0</span>
                       )}
                     </td>
-                    <td className="py-3.5 pl-1.5 pr-4 text-center font-display tabular-nums font-extrabold text-orange-600 text-base">
+                    <td
+                      className={`py-3.5 pl-2 pr-3.5 text-center font-display tabular-nums font-extrabold text-orange-600 text-base sticky right-0 z-10 border-l border-slate-100 ${rowBg}`}
+                    >
                       {row.points}
                     </td>
                   </tr>
@@ -179,6 +184,9 @@ export default function StandingsView({
           </table>
         </div>
       </div>
+      <p className="text-[11px] text-slate-400 text-center sm:hidden">
+        Desliza horizontalmente para ver PJ, V, D, E, GF, GC, DG, TA y TR
+      </p>
     </section>
   );
 }
