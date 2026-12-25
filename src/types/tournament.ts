@@ -148,6 +148,7 @@ export interface StandingRow {
   won: number;
   drawn: number;
   lost: number;
+  suspended?: number;
   goalsFor: number;
   goalsAgainst: number;
   goalDiff: number;

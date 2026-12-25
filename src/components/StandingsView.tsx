@@ -6,6 +6,17 @@ interface StandingsViewProps {
   bolilloMode: boolean;
 }
 
+const LEGEND_ITEMS: Array<{ code: string; label: string }> = [
+  { code: 'PJ', label: 'Partidos Jugados' },
+  { code: 'V', label: 'Victorias' },
+  { code: 'D', label: 'Derrotas' },
+  { code: 'E', label: 'Empates' },
+  { code: 'PS', label: 'Partidos Suspendidos' },
+  { code: 'GF', label: 'Goles a Favor' },
+  { code: 'GC', label: 'Goles en Contra' },
+  { code: 'DG', label: 'Diferencia de Gol' },
+];
+
 export default function StandingsView({
   detail,
   bolilloMode,
@@ -30,7 +41,7 @@ export default function StandingsView({
 
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[520px]">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[560px]">
             <thead>
               <tr className="bg-[#0b1117] text-[10px] font-extrabold text-slate-300 uppercase tracking-wider">
                 <th className="py-3.5 pl-3.5 pr-2 text-center w-10 sticky left-0 bg-[#0b1117] z-10">
@@ -50,6 +61,12 @@ export default function StandingsView({
                 </th>
                 <th className="py-3.5 px-1.5 text-center" title="Empates">
                   E
+                </th>
+                <th
+                  className="py-3.5 px-1.5 text-center text-red-300"
+                  title="Partidos Suspendidos"
+                >
+                  PS
                 </th>
                 <th className="py-3.5 px-1.5 text-center" title="Goles a Favor">
                   GF
@@ -76,6 +93,7 @@ export default function StandingsView({
                     : row.realName;
                 const isFirst = idx === 0 && row.played > 0;
                 const rowBg = isFirst ? 'bg-orange-50' : 'bg-white';
+                const suspended = Number(row.suspended ?? 0);
 
                 return (
                   <tr
@@ -125,6 +143,15 @@ export default function StandingsView({
                     <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-500">
                       {row.drawn}
                     </td>
+                    <td className="py-3.5 px-1.5 text-center tabular-nums">
+                      {suspended > 0 ? (
+                        <span className="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-md bg-red-100 text-red-700 font-bold text-xs">
+                          {suspended}
+                        </span>
+                      ) : (
+                        <span className="text-slate-300">0</span>
+                      )}
+                    </td>
                     <td className="py-3.5 px-1.5 text-center tabular-nums text-slate-600">
                       {row.goalsFor}
                     </td>
@@ -144,6 +171,21 @@ export default function StandingsView({
               })}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Legend explaining each abbreviation */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 shadow-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+          {LEGEND_ITEMS.map((item) => (
+            <div key={item.code} className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display font-extrabold text-slate-900 shrink-0">
+                {item.code}
+              </span>
+              <span className="text-slate-400">→</span>
+              <span className="truncate">{item.label}</span>
+            </div>
+          ))}
         </div>
       </div>
     </section>
